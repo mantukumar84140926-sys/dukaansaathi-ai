@@ -1,18 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+type Prospect = {
+  id: string;
+  company: string;
+  contact: string;
+  website: string;
+  email: string;
+  notes: string;
+  status: "New" | "Qualified" | "Contacted" | "In conversation";
+  createdAt: string;
+};
 
 const initialDrafts = [
   { id: 1, company: "Northstar Supply Co.", type: "Email draft", text: "Hi there, I came across Northstar Supply and thought our inventory platform may help your team simplify supplier discovery and keep purchasing organized.", initials: "N", color: "blue" },
   { id: 2, company: "Evergreen Retail Group", type: "Email draft", text: "Hello, I noticed Evergreen Retail is expanding its product range. We help retail teams coordinate stock and supplier updates in one place.", initials: "E", color: "green" },
 ];
 
+const STORAGE_KEY = "buyer-hunter-prospects-v1";
+
 export default function DashboardClient() {
   const [drafts, setDrafts] = useState(initialDrafts);
-  const [notice, setNotice] = useState("Demo workspace · Connect your account to activate real data.");
+  const [prospects, setProspects] = useState<Prospect[]>([]);
+  const [storageReady, setStorageReady] = useState(false);
+  const [notice, setNotice] = useState("Demo workspace · Add prospects you have personally verified.");
   const [url, setUrl] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [company, setCompany] = useState("");
+  const [contact, setContact] = useState("");
+  const [email, setEmail] = useState("");
+  const [prospectWebsite, setProspectWebsite] = useState("");
+  const [notes, setNotes] = useState("");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setProspects(parsed as Prospect[]);
+      }
+    } catch {
+      setNotice("Saved prospect data could not be read. You can still add prospects in this session.");
+    } finally {
+      setStorageReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prospects));
+    } catch {
+      setNotice("Browser storage is unavailable. Your current session still works, but changes may not persist.");
+    }
+  }, [prospects, storageReady]);
 
   function markReviewed(id: number) {
     setDrafts((items) => items.filter((item) => item.id !== id));
@@ -23,8 +66,46 @@ export default function DashboardClient() {
     event.preventDefault();
     if (!url.trim()) return;
     setSubmitted(true);
-    setNotice("Website saved in this demo. Real website analysis will be enabled after backend setup.");
+    setNotice("Website saved in this browser demo. No website has been crawled or analyzed yet.");
   }
+
+  function addProspect(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!company.trim()) return;
+    const next: Prospect = {
+      id: crypto.randomUUID(),
+      company: company.trim(),
+      contact: contact.trim(),
+      website: prospectWebsite.trim(),
+      email: email.trim(),
+      notes: notes.trim(),
+      status: "New",
+      createdAt: new Date().toISOString(),
+    };
+    setProspects((items) => [next, ...items]);
+    setCompany("");
+    setContact("");
+    setEmail("");
+    setProspectWebsite("");
+    setNotes("");
+    setNotice("Prospect added to your local pipeline. Verify contact details and follow applicable consent rules.");
+  }
+
+  function updateStatus(id: string, status: Prospect["status"]) {
+    setProspects((items) => items.map((item) => item.id === id ? { ...item, status } : item));
+  }
+
+  function deleteProspect(id: string) {
+    setProspects((items) => items.filter((item) => item.id !== id));
+    setNotice("Prospect removed from this browser's local pipeline.");
+  }
+
+  const counts = {
+    New: prospects.filter((item) => item.status === "New").length,
+    Qualified: prospects.filter((item) => item.status === "Qualified").length,
+    Contacted: prospects.filter((item) => item.status === "Contacted").length,
+    "In conversation": prospects.filter((item) => item.status === "In conversation").length,
+  };
 
   return (
     <main className="dashboard-shell">
@@ -32,27 +113,45 @@ export default function DashboardClient() {
         <Link className="brand side-brand" href="/"><span className="brand-mark">BH</span><span>buyer<span className="brand-accent">hunter</span></span></Link>
         <div className="workspace-label">WORKSPACE</div>
         <Link className="side-link active" href="/dashboard"><span>▦</span> Overview</Link>
-        <a className="side-link" href="#leads"><span>◎</span> Prospects <small>20</small></a>
+        <a className="side-link" href="#leads"><span>◎</span> Prospects <small>{prospects.length}</small></a>
         <a className="side-link" href="#approvals"><span>✉</span> Approvals <small>{drafts.length}</small></a>
         <a className="side-link" href="#website"><span>⌘</span> Business profile</a>
-        <div className="sidebar-bottom"><div className="free-card"><span className="free-spark">✳</span><b>Free forever</b><p>Your starter workspace is active.</p><div className="usage-row"><span>Prospects</span><b>0 / 20</b></div><div className="usage-track"><i style={{ width: "0%" }} /></div><div className="usage-row"><span>AI drafts</span><b>0 / 10</b></div><div className="usage-track"><i style={{ width: "0%" }} /></div><Link href="/#pricing">Compare plans →</Link></div><div className="user-mini"><div className="user-avatar">U</div><div><b>Your workspace</b><small>Free plan</small></div><span>•••</span></div></div>
+        <div className="sidebar-bottom"><div className="free-card"><span className="free-spark">✳</span><b>Free forever</b><p>Your starter workspace is active.</p><div className="usage-row"><span>Prospects</span><b>{prospects.length} / 20</b></div><div className="usage-track"><i style={{ width: Math.min(prospects.length / 20 * 100, 100) + "%" }} /></div><div className="usage-row"><span>AI drafts</span><b>0 / 10</b></div><div className="usage-track"><i style={{ width: "0%" }} /></div><Link href="/#pricing">Compare plans →</Link></div><div className="user-mini"><div className="user-avatar">U</div><div><b>Your workspace</b><small>Free plan · Local demo</small></div><span>•••</span></div></div>
       </aside>
 
       <section className="dashboard-main">
-        <header className="dash-topbar"><div><span className="crumb">Workspace</span><span className="crumb-sep">/</span><b>Overview</b></div><div className="top-actions"><span className="status-chip"><i /> Demo mode</span><button type="button" className="help-button" onClick={() => setNotice("Help center and support will be available at launch.")}>? Help</button></div></header>
+        <header className="dash-topbar"><div><span className="crumb">Workspace</span><span className="crumb-sep">/</span><b>Overview</b></div><div className="top-actions"><span className="status-chip"><i /> Local demo</span><button type="button" className="help-button" onClick={() => setNotice("This demo stores prospect records only in this browser. It does not sync across devices.")}>? Help</button></div></header>
         <div className="dash-content">
-          <div className="welcome-row"><div><div className="eyebrow">MONDAY, YOUR NEXT MOVE STARTS HERE</div><h1>Good to have you here.</h1><p>Build a focused pipeline, one thoughtful conversation at a time.</p></div><span className="welcome-mark">✳</span></div>
+          <div className="welcome-row"><div><div className="eyebrow">YOUR NEXT CUSTOMER STARTS WITH RESEARCH</div><h1>Good to have you here.</h1><p>Build a focused pipeline, one thoughtful conversation at a time.</p></div><span className="welcome-mark">✳</span></div>
           <div className="notice-bar"><span>ⓘ</span>{notice}</div>
-          <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>0 <small>/ 20</small></strong><div className="stat-foot">Your monthly free allowance</div></div><div className="stat-card"><span>AI message drafts</span><strong>0 <small>/ 10</small></strong><div className="stat-foot">Drafts available this month</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Demo drafts for preview</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends without approval</div></div></div>
+          <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added and verified by you</div></div><div className="stat-card"><span>AI message drafts</span><strong>0 <small>/ 10</small></strong><div className="stat-foot">AI drafting is not connected yet</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample drafts for preview</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
 
           <div className="dash-grid">
-            <section className="panel website-panel" id="website"><div className="panel-title"><div><span className="panel-icon">⌘</span><div><h2>Start with your website</h2><p>Tell us where to learn about your business.</p></div></div><span className="step-pill">STEP 01</span></div><form className="website-form" onSubmit={analyze}><label htmlFor="business-url">Business website URL</label><div className="url-input"><span>↗</span><input id="business-url" type="url" placeholder="https://yourbusiness.com" value={url} onChange={(e) => setUrl(e.target.value)} required /><button type="submit">Save website →</button></div><small>We’ll ask you to review the business profile before using it.</small>{submitted && <div className="inline-success">✓ Website saved in demo mode: {url}</div>}</form></section>
-            <section className="panel setup-panel"><div className="panel-title"><div><span className="panel-icon purple">✦</span><div><h2>Your next steps</h2><p>A simple path to your first campaign.</p></div></div></div><div className="check-list"><div><span className="check-empty">1</span><div><b>Add your business website</b><small>Help AI understand what you offer.</small></div><span className="todo-tag">START HERE</span></div><div><span className="check-empty">2</span><div><b>Define your ideal customer</b><small>Choose the people you want to reach.</small></div></div><div><span className="check-empty">3</span><div><b>Review your first prospects</b><small>Check relevance before outreach.</small></div></div></div></section>
+            <section className="panel website-panel" id="website"><div className="panel-title"><div><span className="panel-icon">⌘</span><div><h2>Business website</h2><p>Save the website you want to research.</p></div></div><span className="step-pill">STEP 01</span></div><form className="website-form" onSubmit={analyze}><label htmlFor="business-url">Business website URL</label><div className="url-input"><span>↗</span><input id="business-url" type="url" placeholder="https://yourbusiness.com" value={url} onChange={(e) => setUrl(e.target.value)} required /><button type="submit">Save website →</button></div><small>This is saved in the current demo only; no automated crawl runs yet.</small>{submitted && <div className="inline-success">✓ Website saved: {url}</div>}</form></section>
+            <section className="panel setup-panel"><div className="panel-title"><div><span className="panel-icon purple">✦</span><div><h2>Your next steps</h2><p>A simple path to your first campaign.</p></div></div></div><div className="check-list"><div><span className="check-empty">1</span><div><b>Add your business website</b><small>Save the site you want to research.</small></div><span className="todo-tag">START HERE</span></div><div><span className="check-empty">2</span><div><b>Add verified prospects</b><small>Keep source and contact details accurate.</small></div></div><div><span className="check-empty">3</span><div><b>Review outreach drafts</b><small>Nothing is sent automatically.</small></div></div></div></section>
           </div>
 
-          <section className="panel approvals-panel" id="approvals"><div className="panel-title approval-title"><div><span className="panel-icon amber">✉</span><div><h2>Message approval queue</h2><p>Review each draft before it can be sent.</p></div></div><span className="count-pill">{drafts.length} drafts</span></div>{drafts.length ? <div className="draft-list">{drafts.map((draft) => <article className="draft-row" key={draft.id}><div className={"company-avatar " + draft.color}>{draft.initials}</div><div className="draft-body"><div className="draft-meta"><b>{draft.company}</b><span>{draft.type}</span></div><p>{draft.text}</p><small>AI-generated preview · Verify details before use</small></div><div className="draft-buttons"><button type="button" className="btn btn-small btn-outline" onClick={() => markReviewed(draft.id)}>Mark reviewed</button><button type="button" className="btn btn-small btn-approve" onClick={() => setNotice("Approval is a preview only. Connect an authorized sending channel before any real message can be sent.")}>Review & approve</button></div></article>)}</div> : <div className="empty-queue"><span>✓</span><b>You’re all caught up.</b><p>No drafts are waiting for review.</p></div>}<div className="approval-safety">🔒 Approval buttons are preview-only. No outbound messages are enabled in this demo.</div></section>
+          <section className="panel prospects-panel" id="leads"><div className="panel-title"><div><span className="panel-icon green">◎</span><div><h2>Add a verified prospect</h2><p>Enter a business or contact you have researched.</p></div></div><span className="step-pill">{prospects.length} / 20 FREE</span></div>
+            <form className="website-form" onSubmit={addProspect}>
+              <label htmlFor="prospect-company">Company / business name *</label><div className="url-input"><input id="prospect-company" type="text" placeholder="Example: Acme Retail" value={company} onChange={(e) => setCompany(e.target.value)} required maxLength={100} /></div>
+              <div className="prospect-form-grid">
+                <div><label htmlFor="prospect-contact">Contact person</label><input id="prospect-contact" type="text" placeholder="Name (optional)" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={100} /></div>
+                <div><label htmlFor="prospect-email">Work email</label><input id="prospect-email" type="email" placeholder="name@company.com" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} /></div>
+                <div><label htmlFor="prospect-website">Website</label><input id="prospect-website" type="url" placeholder="https://company.com" value={prospectWebsite} onChange={(e) => setProspectWebsite(e.target.value)} maxLength={300} /></div>
+                <div><label htmlFor="prospect-notes">Research notes / source</label><input id="prospect-notes" type="text" placeholder="Where you found this prospect" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} /></div>
+              </div>
+              <button className="btn btn-primary" type="submit" disabled={prospects.length >= 20}>Add prospect to pipeline →</button>
+              {prospects.length >= 20 && <small>You have reached the 20-prospect demo limit.</small>}
+            </form>
+            <div className="prospect-records">
+              {prospects.length === 0 ? <div className="empty-queue"><b>No prospects added yet.</b><p>Add a researched business above. These are your records, not automatically discovered buyers.</p></div> : prospects.map((item) => <article className="prospect-record" key={item.id}><div className="prospect-record-main"><b>{item.company}</b><small>{item.contact || "No contact name"}{item.email ? " · " + item.email : ""}</small>{item.website && <a href={item.website} target="_blank" rel="noreferrer">{item.website}</a>}{item.notes && <p>{item.notes}</p>}</div><div className="prospect-record-actions"><select aria-label={"Status for " + item.company} value={item.status} onChange={(e) => updateStatus(item.id, e.target.value as Prospect["status"])}><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select><button type="button" className="btn btn-small btn-outline" onClick={() => deleteProspect(item.id)}>Remove</button></div></article>)}
+            </div>
+            <div className="approval-safety">Privacy note: add only business contact details you are allowed to use. This local demo does not send messages or sync data to a server.</div>
+          </section>
 
-          <section className="panel prospects-panel" id="leads"><div className="panel-title"><div><span className="panel-icon green">◎</span><div><h2>Prospect pipeline</h2><p>Your reviewed opportunities will appear here.</p></div></div><span className="step-pill">COMING NEXT</span></div><div className="pipeline"><div><span>New</span><strong>0</strong></div><div><span>Qualified</span><strong>0</strong></div><div><span>Contacted</span><strong>0</strong></div><div><span>In conversation</span><strong>0</strong></div></div></section>
+          <section className="panel approvals-panel" id="approvals"><div className="panel-title approval-title"><div><span className="panel-icon amber">✉</span><div><h2>Message approval queue</h2><p>Review each sample draft before any future sending integration.</p></div></div><span className="count-pill">{drafts.length} drafts</span></div>{drafts.length ? <div className="draft-list">{drafts.map((draft) => <article className="draft-row" key={draft.id}><div className={"company-avatar " + draft.color}>{draft.initials}</div><div className="draft-body"><div className="draft-meta"><b>{draft.company}</b><span>{draft.type}</span></div><p>{draft.text}</p><small>Sample preview · Not based on verified prospect data</small></div><div className="draft-buttons"><button type="button" className="btn btn-small btn-outline" onClick={() => markReviewed(draft.id)}>Mark reviewed</button><button type="button" className="btn btn-small btn-approve" onClick={() => setNotice("This is a preview only. No message can be sent until an authorized channel is connected and you approve it.")}>Review & approve</button></div></article>)}</div> : <div className="empty-queue"><span>✓</span><b>You’re all caught up.</b><p>No sample drafts are waiting for review.</p></div>}<div className="approval-safety">Approval-first safeguard: no outbound messages are enabled in this demo.</div></section>
+
+          <section className="panel pipeline-panel"><div className="panel-title"><div><span className="panel-icon green">▤</span><div><h2>Pipeline overview</h2><p>Move prospects forward as you verify and contact them.</p></div></div></div><div className="pipeline"><div><span>New</span><strong>{counts.New}</strong></div><div><span>Qualified</span><strong>{counts.Qualified}</strong></div><div><span>Contacted</span><strong>{counts.Contacted}</strong></div><div><span>In conversation</span><strong>{counts["In conversation"]}</strong></div></div></section>
           <footer className="dash-footer">AI Buyer Hunter · Free forever means free forever. <Link href="/">Back to website ↗</Link></footer>
         </div>
       </section>
