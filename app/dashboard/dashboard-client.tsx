@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import BuyerDiscovery from "./buyer-discovery";
+import OutreachDraftBuilder from "./outreach-draft-builder";
 
 type WebsiteAnalysis = {
   url: string; title: string; description: string; siteName: string;
@@ -205,6 +206,8 @@ export default function DashboardClient() {
             </div>
             <div className="approval-safety">Privacy note: add only business contact details you are allowed to use. This local demo does not send messages or sync data to a server.</div>
           </section>
+
+          <OutreachDraftBuilder prospects={prospects} analysis={analysis} />
 
           <section className="panel approvals-panel" id="approvals"><div className="panel-title approval-title"><div><span className="panel-icon amber">✉</span><div><h2>Message approval queue</h2><p>Review each sample draft before any future sending integration.</p></div></div><span className="count-pill">{drafts.length} drafts</span></div>{drafts.length ? <div className="draft-list">{drafts.map((draft) => <article className="draft-row" key={draft.id}><div className={"company-avatar " + draft.color}>{draft.initials}</div><div className="draft-body"><div className="draft-meta"><b>{draft.company}</b><span>{draft.type}</span></div><p>{draft.text}</p><small>Sample preview · Not based on verified prospect data</small></div><div className="draft-buttons"><button type="button" className="btn btn-small btn-outline" onClick={() => markReviewed(draft.id)}>Mark reviewed</button><button type="button" className="btn btn-small btn-approve" onClick={() => setNotice("This is a preview only. No message can be sent until an authorized channel is connected and you approve it.")}>Review & approve</button></div></article>)}</div> : <div className="empty-queue"><span>✓</span><b>You’re all caught up.</b><p>No sample drafts are waiting for review.</p></div>}<div className="approval-safety">Approval-first safeguard: no outbound messages are enabled in this demo.</div></section>
 

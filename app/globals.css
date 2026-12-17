@@ -49,3 +49,25 @@
 .buyer-plan-note{margin-top:13px;padding:11px 12px;border:1px solid #4a422d;background:#211f1a;border-radius:8px;color:#b6a987;font-size:9px;line-height:1.65}
 @media(max-width:900px){.buyer-segment-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.buyer-plan-intro{align-items:stretch;flex-direction:column}.buyer-plan-intro label{min-width:0}.buyer-segment-grid{grid-template-columns:1fr}}
+
+
+/* Approval-first outreach draft builder */
+.outreach-builder-panel { margin-top: 22px; }
+.outreach-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.outreach-form-grid label, .outreach-editor label { display: grid; gap: 8px; color: var(--text, #263247); font-size: 13px; font-weight: 650; }
+.outreach-form-grid select, .outreach-editor input, .outreach-editor textarea { width: 100%; border: 1px solid var(--line, #e5e9f0); border-radius: 10px; padding: 11px 12px; background: var(--surface, #fff); color: inherit; font: inherit; }
+.outreach-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.outreach-actions > span { color: var(--muted, #718096); font-size: 12px; }
+.outreach-editor { display: grid; gap: 14px; margin-top: 18px; padding: 16px; border: 1px solid var(--line, #e5e9f0); border-radius: 12px; background: var(--surface-soft, #fafbfe); }
+.outreach-editor textarea { resize: vertical; line-height: 1.6; }
+.outreach-notice { margin: 14px 0 0; color: var(--muted, #64748b); font-size: 12px; }
+.saved-outreach-list { display: grid; gap: 12px; margin-top: 20px; }
+.saved-outreach-list h3 { margin: 0; font-size: 15px; }
+.saved-outreach-item { border: 1px solid var(--line, #e5e9f0); border-radius: 12px; padding: 14px; }
+.saved-outreach-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; }
+.saved-outreach-head > span { color: var(--muted, #64748b); }
+.draft-status { border-radius: 999px; background: #fff4df; color: #946200 !important; padding: 4px 8px; }
+.draft-status.approved { background: #e8f7ee; color: #167344 !important; }
+.saved-outreach-subject { display: block; margin-top: 10px; font-size: 13px; }
+.saved-outreach-item p { white-space: pre-wrap; line-height: 1.6; font-size: 13px; color: var(--muted, #64748b); }
+@media (max-width: 640px) { .outreach-form-grid { grid-template-columns: 1fr; } }
