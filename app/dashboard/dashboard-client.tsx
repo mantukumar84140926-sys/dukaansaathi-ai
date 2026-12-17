@@ -28,6 +28,10 @@ const initialDrafts = [
 
 const STORAGE_KEY = "buyer-hunter-prospects-v1";
 
+function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
+function websiteHost(value: string) { try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : ""; } catch { return ""; } }
+function recordCompleteness(item: Pick<Prospect, "contact" | "website" | "email" | "notes">) { return (item.website ? 25 : 0) + (item.email ? 25 : 0) + (item.contact ? 20 : 0) + (item.notes ? 30 : 0); }
+
 export default function DashboardClient() {
   const [drafts, setDrafts] = useState(initialDrafts);
   const [prospects, setProspects] = useState<Prospect[]>([]);
@@ -118,6 +122,11 @@ export default function DashboardClient() {
   function addProspect(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!company.trim()) return;
+    const companyKey = normalizedCompany(company);
+    const emailKey = email.trim().toLowerCase();
+    const hostKey = websiteHost(prospectWebsite);
+    const duplicate = prospects.find((item) => normalizedCompany(item.company) === companyKey || (emailKey && item.email.trim().toLowerCase() === emailKey) || (hostKey && websiteHost(item.website) === hostKey));
+    if (duplicate) { setNotice("Possible duplicate: " + duplicate.company + " is already in your pipeline. Check the existing record before adding another."); return; }
     const next: Prospect = {
       id: crypto.randomUUID(),
       company: company.trim(),
@@ -226,7 +235,7 @@ export default function DashboardClient() {
               {prospects.length >= 20 && <small>You have reached the 20-prospect demo limit.</small>}
             </form>
             <div className="prospect-export-row"><span>Export your locally saved prospect list for your own records.</span><button type="button" className="btn btn-small btn-outline" onClick={exportProspects} disabled={prospects.length === 0}>Export CSV ↓</button></div>\n            <div className="prospect-records">
-              {prospects.length === 0 ? <div className="empty-queue"><b>No prospects added yet.</b><p>Add a researched business above. These are your records, not automatically discovered buyers.</p></div> : prospects.map((item) => <article className="prospect-record" key={item.id}><div className="prospect-record-main"><b>{item.company}</b><small>{item.contact || "No contact name"}{item.email ? " · " + item.email : ""}</small>{item.website && <a href={item.website} target="_blank" rel="noreferrer">{item.website}</a>}{item.notes && <p>{item.notes}</p>}</div><div className="prospect-record-actions"><select aria-label={"Status for " + item.company} value={item.status} onChange={(e) => updateStatus(item.id, e.target.value as Prospect["status"])}><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select><button type="button" className="btn btn-small btn-outline" onClick={() => deleteProspect(item.id)}>Remove</button></div></article>)}
+              {prospects.length === 0 ? <div className="empty-queue"><b>No prospects added yet.</b><p>Add a researched business above. These are your records, not automatically discovered buyers.</p></div> : prospects.map((item) => <article className="prospect-record" key={item.id}><div className="prospect-record-main"><b>{item.company}</b><small>{item.contact || "No contact name"}{item.email ? " · " + item.email : ""}</small>{item.website && <a href={item.website} target="_blank" rel="noreferrer">{item.website}</a>}{item.notes && <p>{item.notes}</p>}<div className="lead-completeness"><span>Record completeness</span><b>{recordCompleteness(item)}%</b><i><span style={{ width: recordCompleteness(item) + "%" }} /></i></div></div><div className="prospect-record-actions"><select aria-label={"Status for " + item.company} value={item.status} onChange={(e) => updateStatus(item.id, e.target.value as Prospect["status"])}><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select><button type="button" className="btn btn-small btn-outline" onClick={() => deleteProspect(item.id)}>Remove</button></div></article>)}
             </div>
             <div className="approval-safety">Privacy note: add only business contact details you are allowed to use. This local demo does not send messages or sync data to a server.</div>
           </section>
