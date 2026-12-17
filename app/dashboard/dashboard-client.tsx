@@ -72,6 +72,9 @@ export default function DashboardClient() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [verified, setVerified] = useState(false);
   const [priorityFilter, setPriorityFilter] = useState<"All" | "High" | "Medium" | "Low">("All");
+  const [statusFilter, setStatusFilter] = useState<"All" | Prospect["status"]>("All");
+  const [prospectSearch, setProspectSearch] = useState("");
+  const [editingProspectId, setEditingProspectId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -150,10 +153,11 @@ export default function DashboardClient() {
     const companyKey = normalizedCompany(company);
     const emailKey = email.trim().toLowerCase();
     const hostKey = websiteHost(prospectWebsite);
-    const duplicate = prospects.find((item) => normalizedCompany(item.company) === companyKey || (emailKey && item.email.trim().toLowerCase() === emailKey) || (hostKey && websiteHost(item.website) === hostKey));
+    const duplicate = prospects.find((item) => item.id !== editingProspectId && (normalizedCompany(item.company) === companyKey || (emailKey && item.email.trim().toLowerCase() === emailKey) || (hostKey && websiteHost(item.website) === hostKey)));
     if (duplicate) { setNotice("Possible duplicate: " + duplicate.company + " is already in your pipeline. Check the existing record before adding another."); return; }
+    const existing = editingProspectId ? prospects.find((item) => item.id === editingProspectId) : undefined;
     const next: Prospect = {
-      id: crypto.randomUUID(),
+      id: existing?.id || crypto.randomUUID(),
       company: company.trim(),
       contact: contact.trim(),
       website: prospectWebsite.trim(),
@@ -161,10 +165,11 @@ export default function DashboardClient() {
       notes: notes.trim(),
       sourceUrl: sourceUrl.trim(),
       verification: verified && sourceUrl.trim() ? "Verified" : "Unverified",
-      status: "New",
-      createdAt: new Date().toISOString(),
+      status: existing?.status || "New",
+      createdAt: existing?.createdAt || new Date().toISOString(),
     };
-    setProspects((items) => [next, ...items]);
+    setProspects((items) => existing ? items.map((item) => item.id === existing.id ? next : item) : [next, ...items]);
+    setEditingProspectId(null);
     setCompany("");
     setContact("");
     setEmail("");
@@ -172,7 +177,7 @@ export default function DashboardClient() {
     setNotes("");
     setSourceUrl("");
     setVerified(false);
-    setNotice("Prospect added to your local pipeline as " + next.verification + ". Verify contact details and follow applicable consent rules.");
+    setNotice((existing ? "Prospect updated" : "Prospect added") + " in your local pipeline as " + next.verification + ". Verify contact details and follow applicable consent rules.");
   }
 
   function updateStatus(id: string, status: Prospect["status"]) {
@@ -210,13 +215,45 @@ export default function DashboardClient() {
     document.getElementById("leads")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  function editProspect(item: Prospect) {
+    setEditingProspectId(item.id);
+    setCompany(item.company);
+    setContact(item.contact);
+    setEmail(item.email);
+    setProspectWebsite(item.website);
+    setNotes(item.notes);
+    setSourceUrl(item.sourceUrl || "");
+    setVerified(item.verification === "Verified");
+    setNotice("Editing " + item.company + ". Save changes using the form above.");
+    document.getElementById("leads")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("prospect-company")?.focus();
+  }
+
+  function cancelProspectEdit() {
+    setEditingProspectId(null);
+    setCompany("");
+    setContact("");
+    setEmail("");
+    setProspectWebsite("");
+    setNotes("");
+    setSourceUrl("");
+    setVerified(false);
+    setNotice("Prospect editing cancelled.");
+  }
+
   function deleteProspect(id: string) {
+    if (editingProspectId === id) cancelProspectEdit();
     setProspects((items) => items.filter((item) => item.id !== id));
     setNotice("Prospect removed from this browser's local pipeline.");
   }
 
   const visibleProspects = prospects
     .filter((item) => priorityFilter === "All" || qualificationPriority(item) === priorityFilter)
+    .filter((item) => statusFilter === "All" || item.status === statusFilter)
+    .filter((item) => {
+      const query = prospectSearch.trim().toLowerCase();
+      return !query || [item.company, item.contact, item.email, item.website, item.notes, item.sourceUrl].some((value) => (value || "").toLowerCase().includes(query));
+    })
     .sort((a, b) => qualificationScore({ ...b, sourceUrl: b.sourceUrl || "", verification: b.verification || "Unverified" }) - qualificationScore({ ...a, sourceUrl: a.sourceUrl || "", verification: a.verification || "Unverified" }));
 
   const counts = {
@@ -274,11 +311,21 @@ export default function DashboardClient() {
               </div>
               <label className="verification-check"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} /> I checked the company and evidence at the source URL above.</label>
               <small>Only mark verified after checking the company website and source yourself. A score is a checklist aid, not proof of buying intent.</small>
-              <button className="btn btn-primary" type="submit" disabled={prospects.length >= 20}>Add prospect to pipeline →</button>
-              {prospects.length >= 20 && <small>You have reached the 20-prospect demo limit.</small>}
+              <button className="btn btn-primary" type="submit" disabled={prospects.length >= 20 && !editingProspectId}>{editingProspectId ? "Save prospect changes →" : "Add prospect to pipeline →"}</button>
+              {editingProspectId && <button className="btn btn-small btn-outline" type="button" onClick={cancelProspectEdit}>Cancel editing</button>}
+              {prospects.length >= 20 && !editingProspectId && <small>You have reached the 20-prospect demo limit.</small>}
             </form>
+            <div className="prospect-filter-row" aria-label="Filter prospects">
+              <label htmlFor="prospect-search">Search</label>
+              <input id="prospect-search" type="search" value={prospectSearch} onChange={(e) => setProspectSearch(e.target.value)} placeholder="Company, contact, email..." />
+              <label htmlFor="prospect-priority">Priority</label>
+              <select id="prospect-priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as typeof priorityFilter)}><option>All</option><option>High</option><option>Medium</option><option>Low</option></select>
+              <label htmlFor="prospect-status">Status</label>
+              <select id="prospect-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}><option value="All">All</option><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select>
+              <span>Showing {visibleProspects.length} of {prospects.length}</span>
+            </div>
             <div className="prospect-export-row"><span>Export your locally saved prospect list for your own records.</span><button type="button" className="btn btn-small btn-outline" onClick={exportProspects} disabled={prospects.length === 0}>Export CSV ↓</button></div>\n            <div className="prospect-records">
-              {prospects.length === 0 ? <div className="empty-queue"><b>No prospects added yet.</b><p>Add a researched business above. These are your records, not automatically discovered buyers.</p></div> : prospects.map((item) => <article className="prospect-record" key={item.id}><div className="prospect-record-main"><b>{item.company}</b><small>{item.contact || "No contact name"}{item.email ? " · " + item.email : ""}</small>{item.website && <a href={item.website} target="_blank" rel="noreferrer">{item.website}</a>}{item.notes && <p>{item.notes}</p>}{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">Research source ↗</a>}{(() => { const priority = qualificationPriority(item); return <span className={"lead-priority priority-" + priority.toLowerCase()}>{priority} priority</span>; })()}<div className="lead-qualification"><span>Qualification score</span><b>{qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" })}/100 · {item.verification || "Unverified"}</b><i><span style={{ width: qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" }) + "%" }} /></i></div><div className="lead-completeness"><span>Record completeness</span><b>{recordCompleteness(item)}%</b><i><span style={{ width: recordCompleteness(item) + "%" }} /></i></div></div><div className="prospect-record-actions"><select aria-label={"Status for " + item.company} value={item.status} onChange={(e) => updateStatus(item.id, e.target.value as Prospect["status"])}><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select><button type="button" className="btn btn-small btn-outline" onClick={() => deleteProspect(item.id)}>Remove</button></div></article>)}
+              {prospects.length === 0 ? <div className="empty-queue"><b>No prospects added yet.</b><p>Add a researched business above. These are your records, not automatically discovered buyers.</p></div> : visibleProspects.length === 0 ? <div className="empty-queue"><b>No matching prospects.</b><p>Try a different search or filter.</p></div> : visibleProspects.map((item) => <article className="prospect-record" key={item.id}><div className="prospect-record-main"><b>{item.company}</b><small>{item.contact || "No contact name"}{item.email ? " · " + item.email : ""}</small>{item.website && <a href={item.website} target="_blank" rel="noreferrer">{item.website}</a>}{item.notes && <p>{item.notes}</p>}{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">Research source ↗</a>}{(() => { const priority = qualificationPriority(item); return <span className={"lead-priority priority-" + priority.toLowerCase()}>{priority} priority</span>; })()}<div className="lead-qualification"><span>Qualification score</span><b>{qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" })}/100 · {item.verification || "Unverified"}</b><i><span style={{ width: qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" }) + "%" }} /></i></div><div className="lead-completeness"><span>Record completeness</span><b>{recordCompleteness(item)}%</b><i><span style={{ width: recordCompleteness(item) + "%" }} /></i></div></div><div className="prospect-record-actions"><select aria-label={"Status for " + item.company} value={item.status} onChange={(e) => updateStatus(item.id, e.target.value as Prospect["status"])}><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select><button type="button" className="btn btn-small btn-outline" onClick={() => editProspect(item)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => deleteProspect(item.id)}>Remove</button></div></article>)}
             </div>
             <div className="approval-safety">Privacy note: add only business contact details you are allowed to use. This local demo does not send messages or sync data to a server.</div>
           </section>
