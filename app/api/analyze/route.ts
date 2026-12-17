@@ -103,7 +103,7 @@ export async function POST(request: Request) {
       response = await fetch(current, {
         redirect: "manual",
         signal: AbortSignal.timeout(10000),
-        headers: { "User-Agent": "AIBuyerHunterWebsiteAnalyzer/1.0 (+public homepage metadata extraction)", "Accept": "text/html,application/xhtml+xml" },
+        headers: { "User-Agent": "LeadHuntAIWebsiteAnalyzer/1.0 (+public homepage metadata extraction)", "Accept": "text/html,application/xhtml+xml" },
       });
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         const location = response.headers.get("location");
