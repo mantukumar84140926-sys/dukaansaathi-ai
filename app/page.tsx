@@ -56,7 +56,7 @@ export default function Home() {
         <p className="pricing-note">Potential prospects are not guaranteed buyers. Channel availability, usage limits, and third-party fees may vary by integration and region.</p>
       </section>
 
-      <footer className="footer"><div className="wrap footer-inner"><Link className="brand" href="/"><span className="brand-mark">BH</span><span>buyer<span className="brand-accent">hunter</span></span></Link><span>Thoughtful prospecting. Human-approved outreach.</span><span>© 2026 AI Buyer Hunter</span></div></footer>
+      <footer className="footer"><div className="wrap footer-inner"><Link className="brand" href="/"><span className="brand-mark">LH</span><span>Lead<span className="brand-accent">Hunt</span> AI</span></Link><span>Thoughtful prospecting. Human-approved outreach.</span><span>© 2026 LeadHunt AI</span></div></footer>
     </main>
   );
 }
