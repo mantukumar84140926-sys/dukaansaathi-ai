@@ -152,7 +152,7 @@ export default function DashboardClient() {
     setNotes("");
     setSourceUrl("");
     setVerified(false);
-    setNotice("Prospect added to your local pipeline. Verify contact details and follow applicable consent rules.");
+    setNotice("Prospect added to your local pipeline as " + next.verification + ". Verify contact details and follow applicable consent rules.");
   }
 
   function updateStatus(id: string, status: Prospect["status"]) {
@@ -219,7 +219,7 @@ export default function DashboardClient() {
         <div className="dash-content">
           <div className="welcome-row"><div><div className="eyebrow">YOUR NEXT CUSTOMER STARTS WITH RESEARCH</div><h1>Good to have you here.</h1><p>Build a focused pipeline, one thoughtful conversation at a time.</p></div><span className="welcome-mark">✳</span></div>
           <div className="notice-bar"><span>ⓘ</span>{notice}</div>
-          <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added and verified by you</div></div><div className="stat-card"><span>AI message drafts</span><strong>0 <small>/ 10</small></strong><div className="stat-foot">AI drafting is not connected yet</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample drafts for preview</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
+          <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added prospects in this browser</div></div><div className="stat-card"><span>AI message drafts</span><strong>0 <small>/ 10</small></strong><div className="stat-foot">AI drafting is not connected yet</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample drafts for preview</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
 
           <div className="dash-grid">
             <section className="panel website-panel" id="website"><div className="panel-title"><div><span className="panel-icon">⌘</span><div><h2>Business website</h2><p>Save the website you want to research.</p></div></div><span className="step-pill">STEP 01</span></div><form className="website-form" onSubmit={analyze}><label htmlFor="business-url">Business website URL</label><div className="url-input"><span>↗</span><input id="business-url" type="url" placeholder="https://yourbusiness.com" value={url} onChange={(e) => { setUrl(e.target.value); setAnalysis(null); setSubmitted(false); }} required /><button type="submit" disabled={analyzing}>{analyzing ? "Analyzing..." : "Analyze website →"}</button></div><small>Fetches the public homepage and extracts its title, description, headings and topic keywords. No login-protected pages are accessed.</small>
@@ -238,7 +238,7 @@ export default function DashboardClient() {
 
           {analysis && <BuyerDiscovery analysis={analysis} onPrepareProspect={prepareProspectResearch} />}
 
-          <section className="panel prospects-panel" id="leads"><div className="panel-title"><div><span className="panel-icon green">◎</span><div><h2>Add a verified prospect</h2><p>Enter a business or contact you have researched.</p></div></div><span className="step-pill">{prospects.length} / 20 FREE</span></div>
+          <section className="panel prospects-panel" id="leads"><div className="panel-title"><div><span className="panel-icon green">◎</span><div><h2>Add a researched prospect</h2><p>Enter a business or contact you have independently researched.</p></div></div><span className="step-pill">{prospects.length} / 20 FREE</span></div>
             <form className="website-form" onSubmit={addProspect}>
               <label htmlFor="prospect-company">Company / business name *</label><div className="url-input"><input id="prospect-company" type="text" placeholder="Example: Acme Retail" value={company} onChange={(e) => setCompany(e.target.value)} required maxLength={100} /></div>
               <div className="prospect-form-grid">
