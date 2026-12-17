@@ -104,7 +104,7 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
       setNotice("Generate or write a message before saving.");
       return;
     }
-    if (saved.length >= 10) {
+    if (!editingDraftId && saved.length >= 10) {
       setNotice("You have reached the 10 saved-draft limit for this free demo.");
       return;
     }
