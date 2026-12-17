@@ -1,15 +1,15 @@
 import Link from "next/link";
 
 const features = [
-  { n: "01", title: "Understand your business", desc: "Start with your website. AI helps turn your offer into a clear business profile you can review." },
+  { n: "01", title: "Understand your business", desc: "Start with your website. Turn your offer into a clear business profile you can review." },
   { n: "02", title: "Find relevant prospects", desc: "Define who you want to reach and review potential leads with transparent qualification signals." },
   { n: "03", title: "Approve every message", desc: "Get personalized drafts, edit them, and approve before anything is sent." },
 ];
 
 const plans = [
-  { name: "Free forever", price: "₹0", suffix: "/ month", desc: "Explore the workflow with no card required.", items: ["1 website analysis", "20 potential prospects / month", "10 AI message drafts / month", "Manual approval before sending"], featured: true },
-  { name: "Basic", price: "₹999", suffix: "/ month", desc: "For a solo founder getting started.", items: ["200 potential prospects / month", "100 AI message drafts", "Email outreach workspace", "AI-assisted reply drafts"], featured: false },
-  { name: "Professional", price: "₹2,999", suffix: "/ month", desc: "For teams building a repeatable pipeline.", items: ["1,000 potential prospects / month", "500 AI message drafts", "Multiple campaigns", "Pipeline analytics"], featured: false },
+  { name: "Free forever", price: "₹0", suffix: "/ month", desc: "Explore the workflow with no card required.", items: ["1 website analysis", "20 potential prospects / month", "10 message drafts / month", "Manual approval before sending"], featured: true },
+  { name: "Basic", price: "₹999", suffix: "/ month", desc: "For a solo founder getting started.", items: ["200 potential prospects / month", "100 message drafts", "Email outreach workspace", "Reply draft workspace"], featured: false },
+  { name: "Professional", price: "₹2,999", suffix: "/ month", desc: "For teams building a repeatable pipeline.", items: ["1,000 potential prospects / month", "500 message drafts", "Multiple campaigns", "Pipeline analytics"], featured: false },
 ];
 
 export default function Home() {
