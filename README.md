@@ -8,7 +8,7 @@ LeadHunt AI is an early-stage, approval-first prospect research workspace built 
 - Buyer research planner: suggests audience segments and builds targeted Google, Bing and LinkedIn search links.
 - Prospect pipeline: manually add researched businesses, check possible duplicates, store source URLs and a self-attested verification status.
 - Qualification checklist: deterministic 0–100 completeness/evidence score with High, Medium and Low priority labels.
-- Pipeline controls: filter by priority, sort highest score first, update prospect status and export records as CSV.
+- Pipeline controls: search by company/contact/email, filter by priority and status, edit saved prospects, sort highest score first, update prospect status and export records as CSV.
 - Outreach draft workspace: preview and edit draft copy; no messages are sent.
 
 ## Important limitations
