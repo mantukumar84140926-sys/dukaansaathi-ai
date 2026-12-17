@@ -106,3 +106,7 @@
 .lead-qualification b { color: #344054; font-weight: 650; }
 .lead-qualification > i { grid-column: 1 / -1; display: block; height: 5px; overflow: hidden; border-radius: 99px; background: #eaecf0; }
 .lead-qualification > i > span { display: block; height: 100%; border-radius: inherit; background: #635bff; }
+
+
+/* Lead priority and discovery-to-pipeline handoff */
+.lead-priority{display:inline-flex;width:max-content;margin-top:7px;padding:4px 8px;border-radius:5px;font-size:10px;font-weight:700;background:#26354a;color:#cbd5e1}.lead-priority.priority-high{background:#173b32;color:#8de0b5}.lead-priority.priority-medium{background:#3c3420;color:#f0d28a}.lead-priority.priority-low{background:#332b38;color:#c7b2d8}.buyer-capture-button{border:1px solid #3b6470;background:#142d36;color:#9ce8dc;border-radius:6px;padding:8px 10px;font-size:9px;font-weight:700;cursor:pointer}.buyer-capture-button:hover{border-color:var(--cyan);background:#183b3d}
