@@ -180,7 +180,7 @@ export default function DashboardClient() {
   return (
     <main className="dashboard-shell">
       <aside className="sidebar">
-        <Link className="brand side-brand" href="/"><span className="brand-mark">BH</span><span>buyer<span className="brand-accent">hunter</span></span></Link>
+        <Link className="brand side-brand" href="/"><span className="brand-mark">LH</span><span>Lead<span className="brand-accent">Hunt</span> AI</span></Link>
         <div className="workspace-label">WORKSPACE</div>
         <Link className="side-link active" href="/dashboard"><span>▦</span> Overview</Link>
         <a className="side-link" href="#leads"><span>◎</span> Prospects <small>{prospects.length}</small></a>
