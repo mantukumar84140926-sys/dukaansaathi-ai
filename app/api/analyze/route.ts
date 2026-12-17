@@ -8,13 +8,59 @@ const STOP_WORDS = new Set("about after again also among been being between both
 
 function isPrivateAddress(address: string) {
   const value = address.toLowerCase();
+
   if (value.includes(":")) {
-    return value === "::" || value === "::1" || value.startsWith("fc") || value.startsWith("fd") || value.startsWith("fe80:") || value.startsWith("::ffff:127.") || value.startsWith("::ffff:10.") || value.startsWith("::ffff:192.168.");
+    // Only globally-routable IPv6 unicast addresses are accepted. This also
+    // rejects loopback, link-local, ULA, multicast, mapped IPv4 and transition
+    // ranges that can otherwise be used to reach private IPv4 destinations.
+    const groups = value.split("::");
+    if (groups.length > 2) return true;
+    const expand = (part: string) => {
+      if (!part) return [];
+      const tokens = part.split(":");
+      const result: number[] = [];
+      for (const token of tokens) {
+        if (token.includes(".")) {
+          const octets = token.split(".").map(Number);
+          if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+          result.push((octets[0] << 8) | octets[1], (octets[2] << 8) | octets[3]);
+        } else {
+          if (!/^[0-9a-f]{1,4}$/.test(token)) return null;
+          result.push(parseInt(token, 16));
+        }
+      }
+      return result;
+    };
+    const left = expand(groups[0]);
+    const right = expand(groups[1] || "");
+    if (!left || !right) return true;
+    const missing = 8 - left.length - right.length;
+    if ((groups.length === 1 && missing !== 0) || (groups.length === 2 && missing < 1)) return true;
+    const words = [...left, ...Array(Math.max(0, missing)).fill(0), ...right];
+    if (words.length !== 8) return true;
+    const first = words[0];
+    const second = words[1];
+    // 2000::/3 is global unicast. Explicitly exclude documentation,
+    // protocol-assignment and 6to4 ranges within that broad allocation.
+    const globalUnicast = (first & 0xe000) === 0x2000;
+    const documentation = first === 0x2001 && second === 0x0db8;
+    const protocolAssignments = first === 0x2001 && second <= 0x01ff;
+    const sixToFour = first === 0x2002;
+    return !globalUnicast || documentation || protocolAssignments || sixToFour;
   }
+
   const parts = value.split(".").map(Number);
   if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
-  const [a, b] = parts;
-  return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  const [a, b, c] = parts;
+  return (
+    a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && (b === 0 || b === 168)) ||
+    (a === 198 && (b === 18 || b === 19 || b === 51 && c === 100)) ||
+    (a === 203 && b === 0 && c === 113)
+  );
 }
 
 async function validatePublicUrl(input: string) {
