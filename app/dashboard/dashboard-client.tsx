@@ -149,11 +149,11 @@ export default function DashboardClient() {
     const columns: (keyof Prospect)[] = ["company", "contact", "email", "website", "notes", "status", "createdAt"];
     const escapeCell = (value: unknown) => {
       let text = String(value ?? "");
-      if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+      if (/^[=+@\-\t\r]/.test(text)) text = "'" + text;
       return '"' + text.replace(/"/g, '""') + '"';
     };
-    const csv = [columns.join(","), ...prospects.map((item) => columns.map((key) => escapeCell(item[key])).join(","))].join("\\r\\n");
-    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const csv = [columns.join(","), ...prospects.map((item) => columns.map((key) => escapeCell(item[key])).join(","))].join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = objectUrl;
