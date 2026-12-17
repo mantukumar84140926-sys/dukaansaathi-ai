@@ -35,6 +35,24 @@ function websiteHost(value: string) { try { return value.trim() ? new URL(value)
 function recordCompleteness(item: Pick<Prospect, "contact" | "website" | "email" | "notes">) { return (item.website ? 25 : 0) + (item.email ? 25 : 0) + (item.contact ? 20 : 0) + (item.notes ? 30 : 0); }
 function qualificationScore(item: Pick<Prospect, "contact" | "website" | "email" | "notes" | "sourceUrl" | "verification">) { return (item.website ? 20 : 0) + (item.email ? 15 : 0) + (item.contact ? 10 : 0) + (item.notes ? 10 : 0) + (item.sourceUrl ? 25 : 0) + (item.verification === "Verified" ? 20 : 0); }
 function qualificationPriority(item: Prospect) { const score = qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" }); return score >= 75 ? "High" : score >= 45 ? "Medium" : "Low"; }
+function normalizeProspect(value: unknown): Prospect | null {
+  if (!value || typeof value !== "object") return null;
+  const item = value as Record<string, unknown>;
+  if (typeof item.company !== "string" || !item.company.trim()) return null;
+  const allowedStatuses: Prospect["status"][] = ["New", "Qualified", "Contacted", "In conversation"];
+  return {
+    id: typeof item.id === "string" && item.id ? item.id : crypto.randomUUID(),
+    company: item.company.slice(0, 100),
+    contact: typeof item.contact === "string" ? item.contact.slice(0, 100) : "",
+    website: typeof item.website === "string" ? item.website.slice(0, 300) : "",
+    email: typeof item.email === "string" ? item.email.slice(0, 254) : "",
+    notes: typeof item.notes === "string" ? item.notes.slice(0, 500) : "",
+    sourceUrl: typeof item.sourceUrl === "string" ? item.sourceUrl.slice(0, 500) : "",
+    verification: item.verification === "Verified" ? "Verified" : "Unverified",
+    status: allowedStatuses.includes(item.status as Prospect["status"]) ? item.status as Prospect["status"] : "New",
+    createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+  };
+}
 
 export default function DashboardClient() {
   const [drafts, setDrafts] = useState(initialDrafts);
@@ -69,7 +87,7 @@ export default function DashboardClient() {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) setProspects(parsed as Prospect[]);
+        if (Array.isArray(parsed)) setProspects(parsed.map(normalizeProspect).filter((item): item is Prospect => item !== null).slice(0, 20));
       }
     } catch {
       setNotice("Saved prospect data could not be read. You can still add prospects in this session.");
