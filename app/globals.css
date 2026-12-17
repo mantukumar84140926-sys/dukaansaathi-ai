@@ -80,3 +80,20 @@
 
 /* Lead record quality indicators */
 .lead-completeness{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;max-width:260px;margin-top:10px;color:var(--muted);font-size:11px}.lead-completeness b{color:var(--cyan);font-size:11px}.lead-completeness i{grid-column:1/-1;display:block;height:5px;border-radius:99px;background:#26354a;overflow:hidden}.lead-completeness i span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--cyan))}
+
+
+/* Buyer discovery search controls */
+.buyer-search-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px;margin-top:13px;padding:14px;background:#0d1725;border:1px solid #26364b;border-radius:9px}
+.buyer-search-controls>label{display:grid;gap:7px;color:#aebed0;font-size:9px}
+.buyer-search-controls input{width:100%;background:#101d2d;border:1px solid #40516a;border-radius:7px;padding:10px;color:#edf4fc;font-size:10px;outline:none}
+.buyer-search-controls input:focus{border-color:var(--cyan)}
+.buyer-engine-picker{display:flex;gap:5px;flex-wrap:wrap}
+.buyer-engine-picker button{cursor:pointer;border:1px solid #40516a;background:#142237;color:#aebed0;border-radius:7px;padding:9px 11px;font-size:9px}
+.buyer-engine-picker button.active{border-color:var(--cyan);background:#183b3d;color:#9ce8dc}
+.buyer-search-links{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+.buyer-search-links a{color:#8ce5d7;font-size:9px;font-weight:700}
+.buyer-search-links a:hover{text-decoration:underline}
+.buyer-intent-guide{margin-top:13px;padding:13px 15px;background:#101d2d;border:1px solid #293a50;border-radius:9px}
+.buyer-intent-guide>b{font-size:10px;color:#dce8f5}
+.buyer-intent-guide ul{margin:9px 0 0;padding-left:18px;display:grid;gap:6px;color:#91a4ba;font-size:9px;line-height:1.6}
+@media(max-width:640px){.buyer-search-controls{grid-template-columns:1fr}.buyer-engine-picker button{flex:1}}
