@@ -75,3 +75,5 @@
 
 .prospect-export-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 10px; }
 .prospect-export-row > span { color: var(--muted, #718096); font-size: 12px; }
+
+.saved-outreach-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.saved-outreach-toolbar h3{margin:0}

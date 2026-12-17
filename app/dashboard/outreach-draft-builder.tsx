@@ -58,6 +58,7 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
   const [saved, setSaved] = useState<SavedDraft[]>([]);
   const [notice, setNotice] = useState("Choose a verified prospect to prepare a draft.");
   const [storageReady, setStorageReady] = useState(false);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -107,6 +108,16 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
       setNotice("You have reached the 10 saved-draft limit for this free demo.");
       return;
     }
+    if (editingDraftId) {
+      setSaved((items) => items.map((item) => item.id === editingDraftId ? {
+        ...item, prospectId: selected.id, company: selected.company, channel,
+        subject: channel === "Email" ? subject.trim() : "", message: message.trim(),
+        status: "Needs review",
+      } : item));
+      setEditingDraftId(null);
+      setNotice("Draft changes saved. Its approval status was reset to Needs review.");
+      return;
+    }
     const draft: SavedDraft = {
       id: crypto.randomUUID(),
       prospectId: selected.id,
@@ -119,6 +130,51 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
     };
     setSaved((items) => [draft, ...items]);
     setNotice("Draft saved to this browser. It is not sent; owner review is still required.");
+  }
+
+  function editDraft(draft: SavedDraft) {
+    const prospect = prospects.find((item) => item.id === draft.prospectId);
+    if (!prospect) {
+      setNotice("This draft's prospect is no longer in your pipeline. You can still copy or export the saved draft.");
+      return;
+    }
+    setProspectId(draft.prospectId);
+    setChannel(draft.channel);
+    setSubject(draft.subject);
+    setMessage(draft.message);
+    setEditingDraftId(draft.id);
+    setNotice("Editing saved draft. Saving changes will return it to Needs review.");
+    document.getElementById("draft-builder")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function deleteDraft(id: string) {
+    setSaved((items) => items.filter((item) => item.id !== id));
+    if (editingDraftId === id) setEditingDraftId(null);
+    setNotice("Draft deleted from this browser.");
+  }
+
+  function exportDrafts() {
+    if (!saved.length) {
+      setNotice("There are no saved drafts to export yet.");
+      return;
+    }
+    const columns: (keyof SavedDraft)[] = ["company", "channel", "subject", "message", "status", "createdAt"];
+    const cell = (value: unknown) => {
+      let text = String(value ?? "");
+      if (/^[=+@\-\t\r]/.test(text)) text = String.fromCharCode(39) + text;
+      return String.fromCharCode(34) + text.replace(/"/g, '""') + String.fromCharCode(34);
+    };
+    const csv = [columns.join(","), ...saved.map((draft) => columns.map((key) => cell(draft[key])).join(","))].join(String.fromCharCode(13, 10));
+    const blob = new Blob([String.fromCharCode(0xfeff), csv], { type: "text/csv;charset=utf-8" });
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = "buyer-hunter-outreach-drafts.csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(objectUrl);
+    setNotice("Saved draft CSV exported. Keep recipient information secure; export does not send messages.");
   }
 
   function approve(id: string) {
@@ -161,16 +217,16 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
       {message && <div className="outreach-editor">
         {channel === "Email" && <label>Subject<input value={subject} onChange={(event) => setSubject(event.target.value)} maxLength={160} /></label>}
         <label>Message<textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={8} maxLength={4000} /></label>
-        <div className="outreach-actions"><button type="button" className="btn btn-primary" onClick={saveDraft} disabled={saved.length >= 10}>Save for review</button><button type="button" className="btn btn-outline btn-small" onClick={() => copyMessage(message)}>Copy message</button></div>
+        <div className="outreach-actions"><button type="button" className="btn btn-primary" onClick={saveDraft} disabled={!editingDraftId && saved.length >= 10}>{editingDraftId ? "Save changes" : "Save for review"}</button>{editingDraftId && <button type="button" className="btn btn-outline btn-small" onClick={() => { setEditingDraftId(null); setMessage(""); setSubject(""); }}>Cancel edit</button>}<button type="button" className="btn btn-outline btn-small" onClick={() => copyMessage(message)}>Copy message</button></div>
       </div>}
       <p className="outreach-notice" role="status">{notice}</p>
       {saved.length > 0 && <div className="saved-outreach-list">
-        <h3>Saved drafts</h3>
+        <div className="saved-outreach-toolbar"><h3>Saved drafts</h3><button type="button" className="btn btn-small btn-outline" onClick={exportDrafts}>Export drafts CSV</button></div>
         {saved.map((draft) => <article className="saved-outreach-item" key={draft.id}>
           <div className="saved-outreach-head"><b>{draft.company}</b><span>{draft.channel}</span><span className={draft.status === "Approved" ? "draft-status approved" : "draft-status"}>{draft.status}</span></div>
           {draft.subject && <b className="saved-outreach-subject">{draft.subject}</b>}
           <p>{draft.message}</p>
-          <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.status !== "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}</div>
+          <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.status !== "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
         </article>)}
       </div>}
       <div className="approval-safety">Safety: drafts are stored only in this browser. “Mark approved” is a record-keeping step, not a send action. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
