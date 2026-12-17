@@ -79,7 +79,7 @@ function searchUrl(engine: "Google" | "Bing" | "LinkedIn", query: string) {
   return "https://www.google.com/search?q=" + encoded;
 }
 
-export default function BuyerDiscovery({ analysis }: { analysis: WebsiteAnalysis }) {
+export default function BuyerDiscovery({ analysis, onPrepareProspect }: { analysis: WebsiteAnalysis; onPrepareProspect: (segmentName: string, reason: string) => void }) {
   const [market, setMarket] = useState("Global");
   const [intent, setIntent] = useState("supplier OR purchasing OR procurement");
   const [engine, setEngine] = useState<"Google" | "Bing" | "LinkedIn">("Google");
@@ -115,7 +115,7 @@ export default function BuyerDiscovery({ analysis }: { analysis: WebsiteAnalysis
             <div className="buyer-roles"><b>Roles to research</b><div>{segment.roles.map((role) => <span key={role}>{role}</span>)}</div></div>
             <div className="buyer-search-links">
               <a href={searchUrl(engine, query)} target="_blank" rel="noreferrer">Find companies ↗</a>
-              <a href={searchUrl(engine, roleQuery)} target="_blank" rel="noreferrer">Find decision-makers ↗</a>
+              <a href={searchUrl(engine, roleQuery)} target="_blank" rel="noreferrer">Find decision-makers ↗</a><button type="button" className="buyer-capture-button" onClick={() => onPrepareProspect(segment.name, segment.reason)}>Use this segment in lead form ↓</button>
             </div>
           </article>;
         })}
