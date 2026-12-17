@@ -114,3 +114,11 @@
 
 /* Prospect priority controls */
 .prospect-filter-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 10px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.02)}.prospect-filter-row label{font-size:11px;color:var(--muted);font-weight:700}.prospect-filter-row select{min-width:105px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#111b2a;color:var(--text);font:inherit;font-size:11px}.prospect-filter-row span{margin-left:auto;color:var(--muted);font-size:10px}
+
+
+/* Prospect CRM search, filters and edit controls */
+.prospect-filter-row input{min-width:180px;flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#111b2a;color:var(--text);font:inherit;font-size:11px;outline:none}
+.prospect-filter-row input:focus,.prospect-filter-row select:focus{border-color:var(--cyan)}
+.prospect-record-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px}
+.prospect-record-actions select{max-width:150px}
+@media(max-width:640px){.prospect-filter-row{align-items:stretch}.prospect-filter-row input{min-width:100%;flex-basis:100%}.prospect-filter-row label{margin-top:4px}.prospect-filter-row span{margin-left:0;width:100%}.prospect-record-actions{justify-content:flex-start}}
