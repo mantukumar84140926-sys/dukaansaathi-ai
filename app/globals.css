@@ -97,3 +97,12 @@
 .buyer-intent-guide>b{font-size:10px;color:#dce8f5}
 .buyer-intent-guide ul{margin:9px 0 0;padding-left:18px;display:grid;gap:6px;color:#91a4ba;font-size:9px;line-height:1.6}
 @media(max-width:640px){.buyer-search-controls{grid-template-columns:1fr}.buyer-engine-picker button{flex:1}}
+
+
+/* Source-backed lead qualification */
+.verification-check { display: flex; align-items: center; gap: 9px; margin: 14px 0 6px; color: #344054; font-size: 13px; }
+.verification-check input { width: 16px; height: 16px; accent-color: #635bff; }
+.lead-qualification { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin-top: 12px; font-size: 12px; color: #667085; }
+.lead-qualification b { color: #344054; font-weight: 650; }
+.lead-qualification > i { grid-column: 1 / -1; display: block; height: 5px; overflow: hidden; border-radius: 99px; background: #eaecf0; }
+.lead-qualification > i > span { display: block; height: 100%; border-radius: inherit; background: #635bff; }
