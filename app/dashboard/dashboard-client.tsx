@@ -141,6 +141,30 @@ export default function DashboardClient() {
     setProspects((items) => items.map((item) => item.id === id ? { ...item, status } : item));
   }
 
+  function exportProspects() {
+    if (prospects.length === 0) {
+      setNotice("There are no prospects to export yet.");
+      return;
+    }
+    const columns: (keyof Prospect)[] = ["company", "contact", "email", "website", "notes", "status", "createdAt"];
+    const escapeCell = (value: unknown) => {
+      let text = String(value ?? "");
+      if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
+    const csv = [columns.join(","), ...prospects.map((item) => columns.map((key) => escapeCell(item[key])).join(","))].join("\\r\\n");
+    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = "buyer-hunter-prospects.csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(objectUrl);
+    setNotice("Prospect CSV exported. Store the file securely and use contact details only with appropriate permission.");
+  }
+
   function deleteProspect(id: string) {
     setProspects((items) => items.filter((item) => item.id !== id));
     setNotice("Prospect removed from this browser's local pipeline.");
@@ -201,7 +225,7 @@ export default function DashboardClient() {
               <button className="btn btn-primary" type="submit" disabled={prospects.length >= 20}>Add prospect to pipeline →</button>
               {prospects.length >= 20 && <small>You have reached the 20-prospect demo limit.</small>}
             </form>
-            <div className="prospect-records">
+            <div className="prospect-export-row"><span>Export your locally saved prospect list for your own records.</span><button type="button" className="btn btn-small btn-outline" onClick={exportProspects} disabled={prospects.length === 0}>Export CSV ↓</button></div>\n            <div className="prospect-records">
               {prospects.length === 0 ? <div className="empty-queue"><b>No prospects added yet.</b><p>Add a researched business above. These are your records, not automatically discovered buyers.</p></div> : prospects.map((item) => <article className="prospect-record" key={item.id}><div className="prospect-record-main"><b>{item.company}</b><small>{item.contact || "No contact name"}{item.email ? " · " + item.email : ""}</small>{item.website && <a href={item.website} target="_blank" rel="noreferrer">{item.website}</a>}{item.notes && <p>{item.notes}</p>}</div><div className="prospect-record-actions"><select aria-label={"Status for " + item.company} value={item.status} onChange={(e) => updateStatus(item.id, e.target.value as Prospect["status"])}><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select><button type="button" className="btn btn-small btn-outline" onClick={() => deleteProspect(item.id)}>Remove</button></div></article>)}
             </div>
             <div className="approval-safety">Privacy note: add only business contact details you are allowed to use. This local demo does not send messages or sync data to a server.</div>

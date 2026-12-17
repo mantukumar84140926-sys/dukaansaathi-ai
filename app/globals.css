@@ -71,3 +71,7 @@
 .saved-outreach-subject { display: block; margin-top: 10px; font-size: 13px; }
 .saved-outreach-item p { white-space: pre-wrap; line-height: 1.6; font-size: 13px; color: var(--muted, #64748b); }
 @media (max-width: 640px) { .outreach-form-grid { grid-template-columns: 1fr; } }
+
+
+.prospect-export-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 10px; }
+.prospect-export-row > span { color: var(--muted, #718096); font-size: 12px; }
