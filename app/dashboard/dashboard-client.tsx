@@ -17,6 +17,8 @@ type Prospect = {
   website: string;
   email: string;
   notes: string;
+  sourceUrl: string;
+  verification: "Unverified" | "Verified";
   status: "New" | "Qualified" | "Contacted" | "In conversation";
   createdAt: string;
 };
@@ -31,6 +33,7 @@ const STORAGE_KEY = "buyer-hunter-prospects-v1";
 function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
 function websiteHost(value: string) { try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : ""; } catch { return ""; } }
 function recordCompleteness(item: Pick<Prospect, "contact" | "website" | "email" | "notes">) { return (item.website ? 25 : 0) + (item.email ? 25 : 0) + (item.contact ? 20 : 0) + (item.notes ? 30 : 0); }
+function qualificationScore(item: Pick<Prospect, "contact" | "website" | "email" | "notes" | "sourceUrl" | "verification">) { return (item.website ? 20 : 0) + (item.email ? 15 : 0) + (item.contact ? 10 : 0) + (item.notes ? 10 : 0) + (item.sourceUrl ? 25 : 0) + (item.verification === "Verified" ? 20 : 0); }
 
 export default function DashboardClient() {
   const [drafts, setDrafts] = useState(initialDrafts);
@@ -47,6 +50,8 @@ export default function DashboardClient() {
   const [email, setEmail] = useState("");
   const [prospectWebsite, setProspectWebsite] = useState("");
   const [notes, setNotes] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [verified, setVerified] = useState(false);
 
   useEffect(() => {
     try {
@@ -134,6 +139,8 @@ export default function DashboardClient() {
       website: prospectWebsite.trim(),
       email: email.trim(),
       notes: notes.trim(),
+      sourceUrl: sourceUrl.trim(),
+      verification: verified && sourceUrl.trim() ? "Verified" : "Unverified",
       status: "New",
       createdAt: new Date().toISOString(),
     };
@@ -143,6 +150,8 @@ export default function DashboardClient() {
     setEmail("");
     setProspectWebsite("");
     setNotes("");
+    setSourceUrl("");
+    setVerified(false);
     setNotice("Prospect added to your local pipeline. Verify contact details and follow applicable consent rules.");
   }
 
@@ -155,7 +164,7 @@ export default function DashboardClient() {
       setNotice("There are no prospects to export yet.");
       return;
     }
-    const columns: (keyof Prospect)[] = ["company", "contact", "email", "website", "notes", "status", "createdAt"];
+    const columns: (keyof Prospect)[] = ["company", "contact", "email", "website", "notes", "sourceUrl", "verification", "status", "createdAt"];
     const escapeCell = (value: unknown) => {
       let text = String(value ?? "");
       if (/^[=+@\-\t\r]/.test(text)) text = "'" + text;
@@ -166,7 +175,7 @@ export default function DashboardClient() {
     const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = objectUrl;
-    anchor.download = "buyer-hunter-prospects.csv";
+    anchor.download = "leadhunt-ai-prospects.csv";
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -229,13 +238,16 @@ export default function DashboardClient() {
                 <div><label htmlFor="prospect-contact">Contact person</label><input id="prospect-contact" type="text" placeholder="Name (optional)" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={100} /></div>
                 <div><label htmlFor="prospect-email">Work email</label><input id="prospect-email" type="email" placeholder="name@company.com" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} /></div>
                 <div><label htmlFor="prospect-website">Website</label><input id="prospect-website" type="url" placeholder="https://company.com" value={prospectWebsite} onChange={(e) => setProspectWebsite(e.target.value)} maxLength={300} /></div>
-                <div><label htmlFor="prospect-notes">Research notes / source</label><input id="prospect-notes" type="text" placeholder="Where you found this prospect" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} /></div>
+                <div><label htmlFor="prospect-notes">Research notes / buyer-fit evidence</label><input id="prospect-notes" type="text" placeholder="Why this company may fit" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} /></div>
+                <div><label htmlFor="prospect-source">Source page URL</label><input id="prospect-source" type="url" placeholder="https://source-page.com" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} maxLength={500} /></div>
               </div>
+              <label className="verification-check"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} /> I checked the company and evidence at the source URL above.</label>
+              <small>Only mark verified after checking the company website and source yourself. A score is a checklist aid, not proof of buying intent.</small>
               <button className="btn btn-primary" type="submit" disabled={prospects.length >= 20}>Add prospect to pipeline →</button>
               {prospects.length >= 20 && <small>You have reached the 20-prospect demo limit.</small>}
             </form>
             <div className="prospect-export-row"><span>Export your locally saved prospect list for your own records.</span><button type="button" className="btn btn-small btn-outline" onClick={exportProspects} disabled={prospects.length === 0}>Export CSV ↓</button></div>\n            <div className="prospect-records">
-              {prospects.length === 0 ? <div className="empty-queue"><b>No prospects added yet.</b><p>Add a researched business above. These are your records, not automatically discovered buyers.</p></div> : prospects.map((item) => <article className="prospect-record" key={item.id}><div className="prospect-record-main"><b>{item.company}</b><small>{item.contact || "No contact name"}{item.email ? " · " + item.email : ""}</small>{item.website && <a href={item.website} target="_blank" rel="noreferrer">{item.website}</a>}{item.notes && <p>{item.notes}</p>}<div className="lead-completeness"><span>Record completeness</span><b>{recordCompleteness(item)}%</b><i><span style={{ width: recordCompleteness(item) + "%" }} /></i></div></div><div className="prospect-record-actions"><select aria-label={"Status for " + item.company} value={item.status} onChange={(e) => updateStatus(item.id, e.target.value as Prospect["status"])}><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select><button type="button" className="btn btn-small btn-outline" onClick={() => deleteProspect(item.id)}>Remove</button></div></article>)}
+              {prospects.length === 0 ? <div className="empty-queue"><b>No prospects added yet.</b><p>Add a researched business above. These are your records, not automatically discovered buyers.</p></div> : prospects.map((item) => <article className="prospect-record" key={item.id}><div className="prospect-record-main"><b>{item.company}</b><small>{item.contact || "No contact name"}{item.email ? " · " + item.email : ""}</small>{item.website && <a href={item.website} target="_blank" rel="noreferrer">{item.website}</a>}{item.notes && <p>{item.notes}</p>}{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">Research source ↗</a>}<div className="lead-qualification"><span>Qualification score</span><b>{qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" })}/100 · {item.verification || "Unverified"}</b><i><span style={{ width: qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" }) + "%" }} /></i></div><div className="lead-completeness"><span>Record completeness</span><b>{recordCompleteness(item)}%</b><i><span style={{ width: recordCompleteness(item) + "%" }} /></i></div></div><div className="prospect-record-actions"><select aria-label={"Status for " + item.company} value={item.status} onChange={(e) => updateStatus(item.id, e.target.value as Prospect["status"])}><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select><button type="button" className="btn btn-small btn-outline" onClick={() => deleteProspect(item.id)}>Remove</button></div></article>)}
             </div>
             <div className="approval-safety">Privacy note: add only business contact details you are allowed to use. This local demo does not send messages or sync data to a server.</div>
           </section>
