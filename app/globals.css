@@ -26,3 +26,26 @@
 .analysis-source{margin-top:13px;color:#74869c;font-size:8px;line-height:1.6;overflow-wrap:anywhere}
 .analysis-source a{color:#83dacc;text-decoration:underline}
 @media(max-width:640px){.analysis-result-head{flex-direction:column}.analysis-facts{gap:8px 13px}}
+
+.buyer-discovery-panel{margin-top:14px}
+.buyer-plan-intro{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px;margin-top:17px;background:#0d1725;border:1px solid #26364b;border-radius:9px}
+.buyer-plan-intro>div{display:grid;gap:6px;min-width:0}
+.buyer-plan-intro>div>b{font:700 13px Manrope;overflow-wrap:anywhere}
+.buyer-plan-intro>div>small{font-size:9px;color:#8ea1b8;overflow-wrap:anywhere}
+.buyer-plan-intro label{display:grid;gap:6px;color:#aebed0;font-size:9px;min-width:190px}
+.buyer-plan-intro input{width:100%;background:#101d2d;border:1px solid #40516a;border-radius:7px;padding:9px;color:#edf4fc;font-size:10px;outline:none}
+.buyer-plan-intro input:focus{border-color:var(--cyan)}
+.buyer-segment-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.buyer-segment{display:flex;flex-direction:column;align-items:flex-start;padding:14px;background:#0d1725;border:1px solid #293a50;border-radius:9px;min-width:0}
+.buyer-segment-number{font:700 8px Manrope;letter-spacing:1px;color:var(--cyan)}
+.buyer-segment h3{font:700 12px Manrope;line-height:1.5;margin:10px 0 7px}
+.buyer-segment>p{font-size:9px;line-height:1.65;color:#91a4ba;margin:0;flex:1}
+.buyer-roles{margin-top:13px;width:100%}
+.buyer-roles>b{font-size:8px;color:#c2cede}
+.buyer-roles>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.buyer-roles span{font-size:8px;color:#a7c9c7;background:#183237;border:1px solid #2a4c4c;border-radius:20px;padding:5px 7px}
+.buyer-segment>a{margin-top:14px;display:inline-block;color:#8ce5d7;font-size:9px;font-weight:700}
+.buyer-segment>a:hover{text-decoration:underline}
+.buyer-plan-note{margin-top:13px;padding:11px 12px;border:1px solid #4a422d;background:#211f1a;border-radius:8px;color:#b6a987;font-size:9px;line-height:1.65}
+@media(max-width:900px){.buyer-segment-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.buyer-plan-intro{align-items:stretch;flex-direction:column}.buyer-plan-intro label{min-width:0}.buyer-segment-grid{grid-template-columns:1fr}}
