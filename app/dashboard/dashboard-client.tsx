@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+type WebsiteAnalysis = {
+  url: string; title: string; description: string; siteName: string;
+  headings: string[]; keywords: string[]; wordCount: number; language: string; category: string;
+};
+
 type Prospect = {
   id: string;
   company: string;
@@ -28,6 +33,9 @@ export default function DashboardClient() {
   const [notice, setNotice] = useState("Demo workspace · Add prospects you have personally verified.");
   const [url, setUrl] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState<WebsiteAnalysis | null>(null);
+  const [analysisError, setAnalysisError] = useState("");
   const [company, setCompany] = useState("");
   const [contact, setContact] = useState("");
   const [email, setEmail] = useState("");
@@ -36,6 +44,15 @@ export default function DashboardClient() {
 
   useEffect(() => {
     try {
+      const savedAnalysis = window.localStorage.getItem("buyer-hunter-website-analysis-v1");
+      if (savedAnalysis) {
+        const parsedAnalysis: unknown = JSON.parse(savedAnalysis);
+        if (parsedAnalysis && typeof parsedAnalysis === "object" && "url" in parsedAnalysis) {
+          setAnalysis(parsedAnalysis as WebsiteAnalysis);
+          setUrl((parsedAnalysis as WebsiteAnalysis).url);
+          setSubmitted(true);
+        }
+      }
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
@@ -62,11 +79,38 @@ export default function DashboardClient() {
     setNotice("Draft marked as reviewed in this demo. No message was sent.");
   }
 
-  function analyze(event: React.FormEvent<HTMLFormElement>) {
+  async function analyze(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!url.trim()) return;
-    setSubmitted(true);
-    setNotice("Website saved in this browser demo. No website has been crawled or analyzed yet.");
+    if (!url.trim() || analyzing) return;
+    setAnalyzing(true);
+    setAnalysisError("");
+    setAnalysis(null);
+    setSubmitted(false);
+    setNotice("Fetching the public website and extracting its visible business information...");
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: url.trim() }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "We could not analyze this website.");
+      const result = payload.analysis as WebsiteAnalysis;
+      setAnalysis(result);
+      setSubmitted(true);
+      setNotice("Website analysis complete. Review the extracted details before using them.");
+      try {
+        window.localStorage.setItem("buyer-hunter-website-analysis-v1", JSON.stringify(result));
+      } catch {
+        setNotice("Analysis complete, but browser storage is unavailable. Keep this page open to view the result.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Website analysis failed. Please try again.";
+      setAnalysisError(message);
+      setNotice("Website analysis could not be completed.");
+    } finally {
+      setAnalyzing(false);
+    }
   }
 
   function addProspect(event: React.FormEvent<HTMLFormElement>) {
@@ -127,7 +171,17 @@ export default function DashboardClient() {
           <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added and verified by you</div></div><div className="stat-card"><span>AI message drafts</span><strong>0 <small>/ 10</small></strong><div className="stat-foot">AI drafting is not connected yet</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample drafts for preview</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
 
           <div className="dash-grid">
-            <section className="panel website-panel" id="website"><div className="panel-title"><div><span className="panel-icon">⌘</span><div><h2>Business website</h2><p>Save the website you want to research.</p></div></div><span className="step-pill">STEP 01</span></div><form className="website-form" onSubmit={analyze}><label htmlFor="business-url">Business website URL</label><div className="url-input"><span>↗</span><input id="business-url" type="url" placeholder="https://yourbusiness.com" value={url} onChange={(e) => setUrl(e.target.value)} required /><button type="submit">Save website →</button></div><small>This is saved in the current demo only; no automated crawl runs yet.</small>{submitted && <div className="inline-success">✓ Website saved: {url}</div>}</form></section>
+            <section className="panel website-panel" id="website"><div className="panel-title"><div><span className="panel-icon">⌘</span><div><h2>Business website</h2><p>Save the website you want to research.</p></div></div><span className="step-pill">STEP 01</span></div><form className="website-form" onSubmit={analyze}><label htmlFor="business-url">Business website URL</label><div className="url-input"><span>↗</span><input id="business-url" type="url" placeholder="https://yourbusiness.com" value={url} onChange={(e) => { setUrl(e.target.value); setAnalysis(null); setSubmitted(false); }} required /><button type="submit" disabled={analyzing}>{analyzing ? "Analyzing..." : "Analyze website →"}</button></div><small>Fetches the public homepage and extracts its title, description, headings and topic keywords. No login-protected pages are accessed.</small>
+              {analyzing && <div className="analysis-loading">Reading the public website and preparing its business profile...</div>}
+              {analysisError && <div className="analysis-error" role="alert">{analysisError}</div>}
+              {submitted && analysis && <div className="analysis-result">
+                <div className="analysis-result-head"><div><span className="analysis-kicker">EXTRACTED BUSINESS PROFILE</span><h3>{analysis.siteName || analysis.title || "Website profile"}</h3></div><span className="analysis-category">{analysis.category}</span></div>
+                <p className="analysis-description">{analysis.description || "No meta description was found on the homepage."}</p>
+                <div className="analysis-facts"><span><b>{analysis.wordCount}</b> words scanned</span><span><b>{analysis.headings.length}</b> headings found</span><span><b>{analysis.language || "Not specified"}</b> language</span></div>
+                {analysis.headings.length > 0 && <div className="analysis-block"><b>Page headings</b><ul>{analysis.headings.slice(0, 8).map((heading, index) => <li key={index}>{heading}</li>)}</ul></div>}
+                {analysis.keywords.length > 0 && <div className="analysis-block"><b>Topic keywords</b><div className="keyword-list">{analysis.keywords.map((keyword) => <span key={keyword}>{keyword}</span>)}</div></div>}
+                <div className="analysis-source">Source: <a href={analysis.url} target="_blank" rel="noreferrer">{analysis.url}</a> · Public-page extraction only; not an AI-generated assessment.</div>
+              </div>}</form></section>
             <section className="panel setup-panel"><div className="panel-title"><div><span className="panel-icon purple">✦</span><div><h2>Your next steps</h2><p>A simple path to your first campaign.</p></div></div></div><div className="check-list"><div><span className="check-empty">1</span><div><b>Add your business website</b><small>Save the site you want to research.</small></div><span className="todo-tag">START HERE</span></div><div><span className="check-empty">2</span><div><b>Add verified prospects</b><small>Keep source and contact details accurate.</small></div></div><div><span className="check-empty">3</span><div><b>Review outreach drafts</b><small>Nothing is sent automatically.</small></div></div></div></section>
           </div>
 
