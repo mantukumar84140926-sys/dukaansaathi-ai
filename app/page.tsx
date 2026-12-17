@@ -16,7 +16,7 @@ export default function Home() {
   return (
     <main>
       <nav className="nav wrap">
-        <Link className="brand" href="/"><span className="brand-mark">BH</span><span>buyer<span className="brand-accent">hunter</span></span></Link>
+        <Link className="brand" href="/"><span className="brand-mark">LH</span><span>Lead<span className="brand-accent">Hunt</span> AI</span></Link>
         <div className="nav-links"><a href="#how-it-works">How it works</a><a href="#pricing">Pricing</a><Link className="nav-login" href="/dashboard">Open dashboard <span>↗</span></Link></div>
       </nav>
 

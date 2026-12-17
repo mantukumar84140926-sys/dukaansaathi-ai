@@ -1,4 +1,4 @@
-# AI Buyer Hunter
+# LeadHunt AI
 
 Approval-first AI sales workspace for businesses. Owners submit a website, confirm the business profile, define an ideal customer profile, review qualified prospect suggestions, and approve every outbound message before sending.
 
