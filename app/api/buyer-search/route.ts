@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     }
     const data = await response.json() as { results?: TavilyResult[] };
     const results = (Array.isArray(data.results) ? data.results : []).slice(0, maxResults).flatMap((item) => {
-      if (typeof item.url !== "string" || !/^https?:\\/\\//i.test(item.url)) return [];
+      if (typeof item.url !== "string" || !/^https?:\/\//i.test(item.url)) return [];
       let url: URL;
       try { url = new URL(item.url); } catch { return []; }
       if (url.protocol !== "http:" && url.protocol !== "https:") return [];
