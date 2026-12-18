@@ -69,10 +69,13 @@ create policy "workspace owners can create workspaces"
 drop policy if exists "members can view their workspaces" on public.workspaces;
 create policy "members can view their workspaces"
   on public.workspaces for select to authenticated
-  using (exists (
-    select 1 from public.workspace_members wm
-    where wm.workspace_id = id and wm.user_id = (select auth.uid())
-  ));
+  using (
+    owner_id = (select auth.uid())
+    or exists (
+      select 1 from public.workspace_members wm
+      where wm.workspace_id = id and wm.user_id = (select auth.uid())
+    )
+  );
 
 drop policy if exists "owners can update workspaces" on public.workspaces;
 create policy "owners can update workspaces"
