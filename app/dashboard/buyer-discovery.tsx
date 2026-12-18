@@ -151,7 +151,7 @@ export default function BuyerDiscovery({ analysis, onPrepareProspect }: { analys
         <b>What to verify before saving a lead</b>
         <ul><li>Company website and a real business presence.</li><li>Evidence that the company fits your product, service or buyer segment.</li><li>Public business contact details and the source page where they were found.</li><li>Decision-maker role, if publicly available; do not guess personal emails.</li></ul>
       </div>
-      <div className="buyer-plan-note">Transparent discovery mode: this workspace creates targeted Google, Bing or LinkedIn searches. It does not scrape websites, return live search results, or claim a company is a verified buyer. Open a search, verify each company and contact independently, then add it to your pipeline. Respect privacy laws, platform terms, consent and opt-out requests.</div>
+      <div className="buyer-plan-note">Transparent discovery mode: this workspace suggests audience segments, creates Google, Bing and LinkedIn search links, and can retrieve up to five live web results per segment through Tavily. Search results and relevance scores are research signals only, not proof of a buyer or verified contact. Open each source, verify the company and contact independently, then add it to your pipeline. Respect privacy laws, platform terms, consent and opt-out requests.</div>
     </section>
   );
 }
