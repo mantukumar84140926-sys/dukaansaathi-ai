@@ -15,7 +15,7 @@ LeadHunt AI is an early-stage, approval-first prospect research workspace built 
 
 ## Important limitations
 
-- Prospects, website analysis and outreach drafts are stored in browser local storage. There is no account login, cloud database, tenant isolation or cross-device sync.
+- Prospects, website analysis and outreach drafts are currently stored in browser local storage. Account login, cloud persistence and cross-device sync are not connected yet. A dedicated multi-tenant schema draft with row-level security is provided at `supabase/schema-draft.sql`; it has not been applied to a database.
 - Live web search is a research aid, not a verified buyer feed. Search snippets and relevance scores do not prove that a company is a buyer or that contact details are current.
 - Qualification is a transparent checklist score, not an AI prediction or proof of purchase intent.
 - Outreach drafts are template-based, not AI-generated. Outbound email, WhatsApp, LinkedIn and Instagram integrations are not connected. Nothing is sent automatically.
@@ -54,7 +54,7 @@ npm run build
 ## Next implementation phases
 
 1. Add abuse protection and usage controls around the public search endpoint.
-2. Connect a secure cloud database and authentication with tenant-level row security.
+2. Provision a dedicated LeadHunt AI Supabase project, review and apply `supabase/schema-draft.sql`, then connect authentication and tenant-scoped cloud storage.
 3. Add scheduled discovery, deduplication logs and opt-in notifications.
 4. Connect approved outreach channels with rate limits, consent checks and human approval.
 5. Configure and verify production deployment, monitoring, privacy policy and terms.
