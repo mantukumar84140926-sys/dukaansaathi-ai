@@ -4,29 +4,38 @@ LeadHunt AI is an early-stage, approval-first prospect research workspace built 
 
 ## What works today
 
-- Public homepage analyzer: extracts visible website metadata and business keywords from a URL submitted by the user.
-- Buyer research planner: suggests audience segments and builds targeted Google, Bing and LinkedIn search links.
-- Prospect pipeline: manually add researched businesses, check possible duplicates, store source URLs and a self-attested verification status.
-- Qualification checklist: deterministic 0–100 completeness/evidence score with High, Medium and Low priority labels.
-- Pipeline controls: search by company/contact/email, filter by priority and status, edit saved prospects, sort highest score first, update prospect status and export records as CSV.
-- Outreach draft workspace: preview and edit draft copy; no messages are sent.
+- Public homepage analyzer: extracts visible website metadata, headings, language and business keywords from a URL submitted by the user.
+- Buyer research planner: suggests industry-specific audience segments, decision-maker roles and targeted Google, Bing and LinkedIn search links.
+- Tavily live web search: the server-side `/api/buyer-search` route returns up to five web results per search request when `TAVILY_API_KEY` is configured. Results include source URLs and snippets and must be reviewed by a person.
+- Prospect pipeline: manually add researched businesses, detect possible duplicates by company, email or website, store source URLs and a self-attested verification status.
+- Qualification checklist: transparent 0–100 completeness/evidence score with High, Medium and Low priority labels. This is not a prediction of purchase intent.
+- Pipeline controls: search by company/contact/email, filter by priority and status, edit saved prospects, sort by score, update prospect status and export records as CSV.
+- Outreach draft workspace: creates editable, template-based drafts for Email, LinkedIn, WhatsApp and Instagram; drafts can be saved, edited, copied and exported. No messages are sent.
+- Free demo limits: up to 20 prospects and 10 saved drafts in the current browser.
 
 ## Important limitations
 
-- Buyer Discovery currently creates search links. It does not fetch live search results, scrape search engines, or automatically discover verified buyers.
+- Prospects, website analysis and outreach drafts are stored in browser local storage. There is no account login, cloud database, tenant isolation or cross-device sync.
+- Live web search is a research aid, not a verified buyer feed. Search snippets and relevance scores do not prove that a company is a buyer or that contact details are current.
 - Qualification is a transparent checklist score, not an AI prediction or proof of purchase intent.
-- Prospects and analysis are stored in the current browser's local storage. There is no account login, cloud database, or cross-device sync yet.
-- Outbound email, WhatsApp, LinkedIn and other messaging integrations are not connected. Nothing is sent automatically.
-- The app is not production-deployed from this repository yet.
+- Outreach drafts are template-based, not AI-generated. Outbound email, WhatsApp, LinkedIn and Instagram integrations are not connected. Nothing is sent automatically.
+- Pricing cards are informational UI only; billing and subscriptions are not connected.
+- Production deployment and live end-to-end verification must be checked in the connected hosting project before the app is represented as production-ready.
 
 ## Trust and safety rules
 
 - Do not promise guaranteed buyers, sales or revenue.
 - Use permitted data sources and official provider APIs only.
 - Keep credentials on the server; never expose API secrets in client-side code.
-- Require human approval before every outbound message.
+- Require human review before every outbound message.
 - Respect privacy, consent, anti-spam laws, platform terms and opt-out requests.
 - Treat a lead as verified only after a person checks its source evidence.
+
+## Environment variables
+
+- `TAVILY_API_KEY` — server-side key required for live buyer search. Configure it in the hosting provider's environment settings; never commit the value.
+
+Third-party search, database, email and messaging services may have free-tier limits or paid usage. No provider costs are assumed to be zero.
 
 ## Local development
 
@@ -44,10 +53,8 @@ npm run build
 
 ## Next implementation phases
 
-1. Connect a compliant search provider through a server-side API key and display sourced results.
-2. Add a secure cloud database, authentication and tenant-level row security.
+1. Add abuse protection and usage controls around the public search endpoint.
+2. Connect a secure cloud database and authentication with tenant-level row security.
 3. Add scheduled discovery, deduplication logs and opt-in notifications.
 4. Connect approved outreach channels with rate limits, consent checks and human approval.
-5. Configure production deployment, monitoring, privacy policy and terms.
-
-Third-party search, database, email and messaging services may have free-tier limits or paid usage. No provider costs are assumed to be zero.
+5. Configure and verify production deployment, monitoring, privacy policy and terms.
