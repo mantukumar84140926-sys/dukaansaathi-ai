@@ -23,11 +23,6 @@ type Prospect = {
   createdAt: string;
 };
 
-const initialDrafts = [
-  { id: 1, company: "Northstar Supply Co.", type: "Email draft", text: "Hi there, I came across Northstar Supply and thought our inventory platform may help your team simplify supplier discovery and keep purchasing organized.", initials: "N", color: "blue" },
-  { id: 2, company: "Evergreen Retail Group", type: "Email draft", text: "Hello, I noticed Evergreen Retail is expanding its product range. We help retail teams coordinate stock and supplier updates in one place.", initials: "E", color: "green" },
-];
-
 const STORAGE_KEY = "buyer-hunter-prospects-v1";
 
 function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
@@ -55,7 +50,7 @@ function normalizeProspect(value: unknown): Prospect | null {
 }
 
 export default function DashboardClient() {
-  const [drafts, setDrafts] = useState(initialDrafts);
+  const [drafts] = useState<{ id: number; company: string; type: string; text: string; initials: string; color: string }[]>([]);
   const [prospects, setProspects] = useState<Prospect[]>([]);
   const [storageReady, setStorageReady] = useState(false);
   const [notice, setNotice] = useState("Demo workspace · Add prospects you have personally verified.");
@@ -107,11 +102,6 @@ export default function DashboardClient() {
       setNotice("Browser storage is unavailable. Your current session still works, but changes may not persist.");
     }
   }, [prospects, storageReady]);
-
-  function markReviewed(id: number) {
-    setDrafts((items) => items.filter((item) => item.id !== id));
-    setNotice("Draft marked as reviewed in this demo. No message was sent.");
-  }
 
   async function analyze(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -272,7 +262,7 @@ export default function DashboardClient() {
         <a className="side-link" href="#leads"><span>◎</span> Prospects <small>{prospects.length}</small></a>
         <a className="side-link" href="#approvals"><span>✉</span> Approvals <small>{drafts.length}</small></a>
         <a className="side-link" href="#website"><span>⌘</span> Business profile</a>
-        <div className="sidebar-bottom"><div className="free-card"><span className="free-spark">✳</span><b>Free forever</b><p>Your starter workspace is active.</p><div className="usage-row"><span>Prospects</span><b>{prospects.length} / 20</b></div><div className="usage-track"><i style={{ width: Math.min(prospects.length / 20 * 100, 100) + "%" }} /></div><div className="usage-row"><span>AI drafts</span><b>0 / 10</b></div><div className="usage-track"><i style={{ width: "0%" }} /></div><Link href="/#pricing">Compare plans →</Link></div><div className="user-mini"><div className="user-avatar">U</div><div><b>Your workspace</b><small>Free plan · Local demo</small></div><span>•••</span></div></div>
+        <div className="sidebar-bottom"><div className="free-card"><span className="free-spark">✳</span><b>Free demo</b><p>Your local demo workspace is active.</p><div className="usage-row"><span>Prospects</span><b>{prospects.length} / 20</b></div><div className="usage-track"><i style={{ width: Math.min(prospects.length / 20 * 100, 100) + "%" }} /></div><div className="usage-row"><span>Saved drafts</span><b>Managed below</b></div><div className="usage-track"><i style={{ width: "0%" }} /></div><Link href="/#pricing">Compare plans →</Link></div><div className="user-mini"><div className="user-avatar">U</div><div><b>Your workspace</b><small>Local browser demo</small></div><span>•••</span></div></div>
       </aside>
 
       <section className="dashboard-main">
@@ -280,7 +270,7 @@ export default function DashboardClient() {
         <div className="dash-content">
           <div className="welcome-row"><div><div className="eyebrow">YOUR NEXT CUSTOMER STARTS WITH RESEARCH</div><h1>Good to have you here.</h1><p>Build a focused pipeline, one thoughtful conversation at a time.</p></div><span className="welcome-mark">✳</span></div>
           <div className="notice-bar"><span>ⓘ</span>{notice}</div>
-          <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added prospects in this browser</div></div><div className="stat-card"><span>AI message drafts</span><strong>0 <small>/ 10</small></strong><div className="stat-foot">AI drafting is not connected yet</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample drafts for preview</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
+          <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added prospects in this browser</div></div><div className="stat-card"><span>AI message drafts</span><strong>—</strong><div className="stat-foot">Template-based drafts are managed in the draft workspace</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample queue items · none preloaded</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
 
           <div className="dash-grid">
             <section className="panel website-panel" id="website"><div className="panel-title"><div><span className="panel-icon">⌘</span><div><h2>Business website</h2><p>Save the website you want to research.</p></div></div><span className="step-pill">STEP 01</span></div><form className="website-form" onSubmit={analyze}><label htmlFor="business-url">Business website URL</label><div className="url-input"><span>↗</span><input id="business-url" type="url" placeholder="https://yourbusiness.com" value={url} onChange={(e) => { setUrl(e.target.value); setAnalysis(null); setSubmitted(false); }} required /><button type="submit" disabled={analyzing}>{analyzing ? "Analyzing..." : "Analyze website →"}</button></div><small>Fetches the public homepage and extracts its title, description, headings and topic keywords. No login-protected pages are accessed.</small>
@@ -332,10 +322,10 @@ export default function DashboardClient() {
 
           <OutreachDraftBuilder prospects={prospects} analysis={analysis} />
 
-          <section className="panel approvals-panel" id="approvals"><div className="panel-title approval-title"><div><span className="panel-icon amber">✉</span><div><h2>Message approval queue</h2><p>Review each sample draft before any future sending integration.</p></div></div><span className="count-pill">{drafts.length} drafts</span></div>{drafts.length ? <div className="draft-list">{drafts.map((draft) => <article className="draft-row" key={draft.id}><div className={"company-avatar " + draft.color}>{draft.initials}</div><div className="draft-body"><div className="draft-meta"><b>{draft.company}</b><span>{draft.type}</span></div><p>{draft.text}</p><small>Sample preview · Not based on verified prospect data</small></div><div className="draft-buttons"><button type="button" className="btn btn-small btn-outline" onClick={() => markReviewed(draft.id)}>Mark reviewed</button><button type="button" className="btn btn-small btn-approve" onClick={() => setNotice("This is a preview only. No message can be sent until an authorized channel is connected and you approve it.")}>Review & approve</button></div></article>)}</div> : <div className="empty-queue"><span>✓</span><b>You’re all caught up.</b><p>No sample drafts are waiting for review.</p></div>}<div className="approval-safety">Approval-first safeguard: no outbound messages are enabled in this demo.</div></section>
+          <section className="panel approvals-panel" id="approvals"><div className="panel-title approval-title"><div><span className="panel-icon amber">✉</span><div><h2>Message approval queue</h2><p>Saved outreach drafts are managed in the workspace above.</p></div></div><span className="count-pill">No connected send queue</span></div><div className="empty-queue"><b>No connected message queue.</b><p>Drafts are saved locally in the outreach workspace. Nothing is sent automatically.</p></div><div className="approval-safety">Approval-first safeguard: outbound email and messaging integrations are not connected.</div></section>
 
           <section className="panel pipeline-panel"><div className="panel-title"><div><span className="panel-icon green">▤</span><div><h2>Pipeline overview</h2><p>Move prospects forward as you verify and contact them.</p></div></div></div><div className="pipeline"><div><span>New</span><strong>{counts.New}</strong></div><div><span>Qualified</span><strong>{counts.Qualified}</strong></div><div><span>Contacted</span><strong>{counts.Contacted}</strong></div><div><span>In conversation</span><strong>{counts["In conversation"]}</strong></div></div></section>
-          <footer className="dash-footer">LeadHunt AI · Free forever means free forever. <Link href="/">Back to website ↗</Link></footer>
+          <footer className="dash-footer">LeadHunt AI · Local demo workspace. <Link href="/">Back to website ↗</Link></footer>
         </div>
       </section>
     </main>
