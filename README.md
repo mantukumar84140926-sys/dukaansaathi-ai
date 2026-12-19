@@ -20,7 +20,7 @@ LeadHunt AI is an early-stage, approval-first prospect research workspace built 
 - Website analysis remains browser-local. Account login is not full email-based authentication and there is no account recovery. A high-entropy 180-day workspace token is stored in the browser; only its SHA-256 hash is stored in Neon. Prospect and outreach-draft APIs are scoped to that workspace. Existing local prospects and drafts are migrated when the workspace first connects. This is a lightweight token-based workspace, not mature account authentication. The existing Supabase draft at `supabase/schema-draft.sql` is separate and is not used by Neon.
 - Live web search is a research aid, not a verified buyer feed. Search snippets and relevance scores do not prove that a company is a buyer or that contact details are current.
 - Qualification is a transparent checklist score, not an AI prediction or proof of purchase intent.
-- Existing outreach drafts remain template-based. The new AI reply assistant is a draft generator only; it does not read inboxes, contact customers, send messages, negotiate live, issue quotes/contracts or close payments. Gmail API, outbound email provider, WhatsApp, LinkedIn and Instagram integrations are not connected. The Email “Open in Gmail” action only opens a prefilled Gmail compose page; the user must review and click Send in Gmail. Nothing is sent automatically.
+- Existing outreach drafts remain template-based. The new AI reply assistant is a draft generator only; it does not read inboxes, contact customers, send messages, negotiate live, issue quotes/contracts or close payments. Gmail OAuth integration is implemented on the working branch with the restricted Gmail compose scope. After the Google OAuth client, redirect URI, encryption key and database migration are configured, approved email drafts can be saved to Gmail Drafts; LeadHunt does not send them. Outbound sending and inbox reading are not implemented. WhatsApp, LinkedIn and Instagram integrations are not connected. The Email “Open in Gmail” action only opens a prefilled Gmail compose page; the user must review and click Send in Gmail. Nothing is sent automatically.
 - Pricing cards are informational UI only; billing and subscriptions are not connected.
 - Production deployment and live end-to-end verification must be checked in the connected hosting project before the app is represented as production-ready.
 
@@ -39,6 +39,10 @@ LeadHunt AI is an early-stage, approval-first prospect research workspace built 
 - `DATABASE_URL` — Neon PostgreSQL connection string. Keep it server-side and configure it in the hosting provider's environment settings; never commit the value.
 - `OPENAI_API_KEY` — server-side OpenAI API key required for AI customer reply drafts. Never expose or commit the value.
 - `OPENAI_MODEL` — optional model name; defaults to `gpt-4o-mini`.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` — OAuth client credentials for the Gmail connection.
+- `GOOGLE_REDIRECT_URI` — exact Google OAuth callback URL: `https://YOUR-LEADHUNT-DOMAIN/api/gmail/callback`; add the same URL to the Google OAuth client's authorized redirect URIs.
+- `GOOGLE_TOKEN_ENCRYPTION_KEY` — base64-encoded 32-byte random key used to encrypt Gmail OAuth tokens at rest. Generate a unique key and keep it server-side.
+
 
 Third-party search, database, email and messaging services may have free-tier limits or paid usage. No provider costs are assumed to be zero.
 
