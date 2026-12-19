@@ -23,8 +23,8 @@ export default function Home() {
       <section className="hero wrap">
         <div className="hero-copy">
           <div className="eyebrow"><span className="pulse-dot" /> YOUR AI SALES WORKSPACE</div>
-          <h1>Find the right people.<br /><em>Start better</em> conversations.</h1>
-          <p className="hero-sub">Turn your business website into a focused prospecting workflow. Discover relevant opportunities, prepare personal outreach, and approve every message yourself.</p>
+          <h1>From One Link<br /><em>to Your Next Customer.</em></h1>
+          <p className="hero-sub">Share your business website. LeadHut AI turns it into a prospecting workflow, researches relevant opportunities, and prepares personal outreach for your review.</p>
           <div className="hero-actions"><Link className="btn btn-primary" href="/dashboard">Get started free <span>→</span></Link><a className="btn btn-quiet" href="#how-it-works">See how it works <span>↓</span></a></div>
           <div className="trust-line"><span>✓</span> Lifetime free plan <i /> <span>✓</span> No card required <i /> <span>✓</span> You approve every send</div>
         </div>
