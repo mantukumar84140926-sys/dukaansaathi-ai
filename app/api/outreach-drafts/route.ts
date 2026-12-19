@@ -89,7 +89,7 @@ export async function PATCH(request: Request) {
     const draft = parseDraft(body);
     if (!draft) return NextResponse.json({ error: "A valid draft ID, channel and message are required." }, { status: 400 });
     const sql = getSql();
-    const rows = await sql`update outreach_drafts set prospect_id = case when ${draft.prospectId}::uuid is not null and exists (select 1 from prospects where id = ${draft.prospectId}::uuid and workspace_id = ${auth.workspaceId}) then ${draft.prospectId}::uuid else null end, company = ${draft.company}, channel = ${draft.channel}, subject = ${draft.subject}, body = ${draft.message}, status = ${draft.status}, updated_at = now() where id = ${draft.id}::uuid and workspace_id = ${auth.workspaceId} and status not in ('sent', 'sending') returning id, prospect_id, company, channel, subject, body, status, created_at`;
+    const rows = await sql`update outreach_drafts set prospect_id = case when ${draft.prospectId}::uuid is not null and exists (select 1 from prospects where id = ${draft.prospectId}::uuid and workspace_id = ${auth.workspaceId}) then ${draft.prospectId}::uuid else null end, company = ${draft.company}, channel = ${draft.channel}, subject = ${draft.subject}, body = ${draft.message}, status = ${draft.status}, updated_at = now() where id = ${draft.id}::uuid and workspace_id = ${auth.workspaceId} and status not in ('sent', 'sending') returning id, prospect_id, company, channel, subject, body, status, created_at, sent_at`;
     if (!rows.length) return NextResponse.json({ error: "Draft not found, already sent, or currently sending." }, { status: 409 });
     return NextResponse.json({ ok: true, draft: serialize(rows[0] as Record<string, unknown>) });
   } catch {
