@@ -6,6 +6,7 @@ type Agent = { key: string; name: string; availability?: "connected" | "not_conn
 type Task = { id: string; workflow_id: string; agent_key: string; status: string; input: Record<string, unknown>; output: Record<string, unknown>; error_message: string; attempt_count: number; created_at: string; finished_at: string | null };
 type Activity = { id: number; agent_key: string; event_type: string; message: string; details: Record<string, unknown>; created_at: string };
 type Snapshot = { agents: Agent[]; tasks: Task[]; events: Activity[]; prospects: { total: number; verified: number; average_lead_score: number; average_completeness: number } };
+type GmailStatus = { connected: boolean; email?: string | null };
 
 export default function AgentCommandCenter({ cloudToken, website, onProspectsChanged }: { cloudToken: string; website: string; onProspectsChanged?: () => Promise<void> }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -13,14 +14,18 @@ export default function AgentCommandCenter({ cloudToken, website, onProspectsCha
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [gmailStatus, setGmailStatus] = useState<GmailStatus | null>(null);
+  const [gmailBusy, setGmailBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!cloudToken) return;
     try {
-      const response = await fetch("/api/agents", { headers: { Authorization: "Bearer " + cloudToken }, cache: "no-store" });
+      const headers = { Authorization: "Bearer " + cloudToken };
+      const [response, gmailResponse] = await Promise.all([fetch("/api/agents", { headers, cache: "no-store" }), fetch("/api/gmail/connect", { headers, cache: "no-store" })]);
       const data = await response.json();
       if (response.ok && data.ok) setSnapshot(data as Snapshot);
       else setError(data.error || "Could not load live agent activity.");
+      if (gmailResponse.ok) { const gmail = await gmailResponse.json(); setGmailStatus({ connected: !!gmail.connected, email: gmail.email || null }); }
     } catch { setError("Live agent activity is temporarily unavailable."); }
   }, [cloudToken]);
 
@@ -29,6 +34,20 @@ export default function AgentCommandCenter({ cloudToken, website, onProspectsCha
     const timer = window.setInterval(() => { void refresh(); }, 8000);
     return () => window.clearInterval(timer);
   }, [refresh]);
+
+  async function connectGmail() {
+    if (!cloudToken || gmailBusy) return;
+    setGmailBusy(true); setError(""); setMessage("Preparing secure Gmail authorization...");
+    try {
+      const response = await fetch("/api/gmail/connect", { method: "POST", headers: { Authorization: "Bearer " + cloudToken } });
+      const data = await response.json();
+      if (!response.ok || typeof data.authorizationUrl !== "string") throw new Error(data.error || "Could not start Gmail authorization.");
+      window.location.assign(data.authorizationUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gmail authorization could not start.");
+      setGmailBusy(false);
+    }
+  }
 
   async function runResearch() {
     if (!cloudToken || !website || busy) return;
@@ -60,6 +79,7 @@ export default function AgentCommandCenter({ cloudToken, website, onProspectsCha
         <div><span className="analysis-kicker">RESEARCH WORKFLOW</span><b>{website || "Add your business website above first"}</b><small>Four stages run real research and draft tasks. Delivery and reply agents remain disconnected until authorized integrations are connected.</small></div>
         <label htmlFor="agent-market">Target market<input id="agent-market" value={market} onChange={event => setMarket(event.target.value)} maxLength={80} placeholder="Global, USA, UK..." /></label>
       </div>
+      <div className="buyer-plan-note"><b>Gmail connection:</b> {gmailStatus?.connected ? "Connected as " + gmailStatus.email + ". Secure OAuth tokens are stored encrypted; automated sending and replies are still being built." : "Not connected. Connect an authorized Gmail account to prepare the delivery integration."} <button type="button" className="btn btn-small btn-outline" onClick={connectGmail} disabled={!cloudToken || gmailBusy || !!gmailStatus?.connected}>{gmailBusy ? "Connecting..." : gmailStatus?.connected ? "Gmail connected" : "Connect Gmail →"}</button></div>
       <div className="buyer-search-controls">
         <button type="button" className="btn btn-primary" onClick={runResearch} disabled={!cloudToken || !website || busy}>{busy ? "Agents are working..." : "Run live research workflow →"}</button>
         <span className="stat-foot">Uses Tavily live search. New records remain unverified until checked.</span>
