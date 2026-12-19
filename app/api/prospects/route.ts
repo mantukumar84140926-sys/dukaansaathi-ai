@@ -10,8 +10,13 @@ function clean(value: unknown, max: number) { return typeof value === "string" ?
 function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
 function normalizedEmail(value: string) { return value.trim().toLowerCase(); }
 function normalizedWebsite(value: string) {
-  try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : ""; }
-  catch { return ""; }
+  const raw = value.trim();
+  if (!raw) return "";
+  try {
+    const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : "https://" + raw;
+    const host = new URL(withProtocol).hostname.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
+    return host;
+  } catch { return ""; }
 }
 async function findDuplicate(sql: ReturnType<typeof getSql>, workspaceId: string, record: { id?: string; company: string; email: string; website: string }) {
   const rows = await sql`select id, company, email, website from prospects where workspace_id = ${workspaceId}`;
