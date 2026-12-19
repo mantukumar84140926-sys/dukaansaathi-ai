@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
-function normalizedWebsite(value: string) { try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\\./, "") : ""; } catch { return ""; } }
+function normalizedWebsite(value: string) { try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : ""; } catch { return ""; } }
 
 const agents = [
   { key: "lead_finder", name: "Lead Finder" },
