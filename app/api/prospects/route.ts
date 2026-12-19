@@ -10,7 +10,7 @@ function clean(value: unknown, max: number) { return typeof value === "string" ?
 function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
 function normalizedEmail(value: string) { return value.trim().toLowerCase(); }
 function normalizedWebsite(value: string) {
-  try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\\./, "") : ""; }
+  try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : ""; }
   catch { return ""; }
 }
 async function findDuplicate(sql: ReturnType<typeof getSql>, workspaceId: string, record: { id?: string; company: string; email: string; website: string }) {
