@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     const [tasks, events, counts] = await Promise.all([
       sql`select id, workflow_id, agent_key, status, input, output, error_message, attempt_count, started_at, finished_at, created_at, updated_at from agent_tasks where workspace_id=${auth.workspaceId} order by created_at desc limit 40`,
       sql`select id, workflow_id, task_id, agent_key, event_type, message, details, created_at from agent_events where workspace_id=${auth.workspaceId} order by created_at desc, id desc limit 60`,
-      sql`select count(*)::int as total, count(*) filter (where verification='verified')::int as verified from prospects where workspace_id=${auth.workspaceId}`
+      sql`select count(*)::int as total, count(*) filter (where verification='verified')::int as verified, coalesce(round(avg(lead_score)),0)::int as average_lead_score, coalesce(round(avg(completeness_score)),0)::int as average_completeness from prospects where workspace_id=${auth.workspaceId}`
     ]);
     return NextResponse.json({ ok: true, tasks, events, prospects: counts[0] || { total: 0, verified: 0 }, agents });
   } catch {
@@ -117,16 +117,22 @@ export async function POST(request: Request) {
 
     const scoreTask = await beginTask(sql, auth.workspaceId, workflowId, "lead_scoring", { candidates: candidates.length });
     taskIds.lead_scoring = scoreTask;
-    const scored = candidates.map(item => ({ ...item, score: Math.max(0, Math.min(100, Math.round(item.searchScore * 60 + (item.website ? 20 : 0) + (item.notes ? 20 : 0)))) })).sort((a,b)=>b.score-a.score);
-    const savedRows: Array<{ id: string; company: string; website: string; source_url: string; notes: string; score: number }> = [];
+    const scored = candidates.map(item => {
+      const score = Math.max(0, Math.min(100, Math.round(item.searchScore * 60 + (item.website ? 20 : 0) + (item.notes ? 20 : 0))));
+      const completenessFields = [item.company, item.website, item.sourceUrl, item.notes, "", ""];
+      const completeness = Math.round(completenessFields.filter(value => value.trim().length > 0).length / completenessFields.length * 100);
+      const scoreBand = score >= 70 ? "hot" : score >= 40 ? "warm" : "cold";
+      return { ...item, company: item.company.slice(0, 100), score, completeness, scoreBand };
+    }).sort((a,b)=>b.score-a.score);
+    const savedRows: Array<{ id: string; company: string; website: string; source_url: string; notes: string; score: number; completeness: number; scoreBand: string }> = [];
     for (const item of scored) {
       const existing = await sql`select id from prospects where workspace_id=${auth.workspaceId} and (lower(company)=lower(${item.company}) or lower(website)=lower(${item.website})) limit 1`;
       if (existing.length) continue;
-      const inserted = await sql`insert into prospects (workspace_id, company, website, notes, source_url, verification, status) values (${auth.workspaceId}, ${item.company}, ${item.website}, ${item.notes || "Found through public web research."}, ${item.sourceUrl}, 'unverified', 'new') returning id, company, website, source_url, notes`;
-      savedRows.push({ ...(inserted[0] as { id: string; company: string; website: string; source_url: string; notes: string }), score: item.score });
+      const inserted = await sql`insert into prospects (workspace_id, company, website, notes, source_url, verification, status, lead_score, completeness_score, score_band) values (${auth.workspaceId}, ${item.company}, ${item.website}, ${item.notes || "Found through public web research."}, ${item.sourceUrl}, 'unverified', 'new', ${item.score}, ${item.completeness}, ${item.scoreBand}) returning id, company, website, source_url, notes`;
+      savedRows.push({ ...(inserted[0] as { id: string; company: string; website: string; source_url: string; notes: string }), score: item.score, completeness: item.completeness, scoreBand: item.scoreBand });
     }
     saved = savedRows.length;
-    await finishTask(sql, auth.workspaceId, workflowId, scoreTask, "lead_scoring", { candidatesScored: scored.length, saved: savedRows.length, duplicatesSkipped: candidates.length - savedRows.length, topScores: savedRows.slice(0, 10).map(item => ({ company: item.company, score: item.score })) }, `Scored ${scored.length} candidates, saved ${savedRows.length} new records, and skipped ${candidates.length - savedRows.length} possible duplicates.`);
+    await finishTask(sql, auth.workspaceId, workflowId, scoreTask, "lead_scoring", { candidatesScored: scored.length, saved: savedRows.length, duplicatesSkipped: candidates.length - savedRows.length, topScores: savedRows.slice(0, 10).map(item => ({ company: item.company, score: item.score, scoreBand: item.scoreBand, completeness: item.completeness })) }, `Scored ${scored.length} candidates, saved ${savedRows.length} new records, and skipped ${candidates.length - savedRows.length} possible duplicates.`);
     completed++;
 
     const outreachTask = await beginTask(sql, auth.workspaceId, workflowId, "outreach", { prospectsToDraft: savedRows.length });
