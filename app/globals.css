@@ -156,3 +156,12 @@
 .sales-agent-draft label{display:grid;gap:7px;color:var(--muted);font-size:11px;font-weight:650}
 .sales-agent-draft textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:#111b2a;color:var(--text);font:inherit;font-size:12px;line-height:1.6}
 .sales-agent-error{margin:10px 0 0;color:#fca5a5;font-size:12px}
+
+
+/* Sales follow-up dashboard summary */
+.sales-followup-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 14px}
+.sales-followup-summary>div{display:grid;gap:5px;padding:12px;background:#0d1725;border:1px solid #26364b;border-radius:8px}
+.sales-followup-summary strong{font:800 20px Manrope,sans-serif;color:var(--cyan)}
+.sales-followup-summary span{font-size:10px;color:var(--muted)}
+.sales-followup-summary>div:first-child strong{color:#f0a2a2}
+@media(max-width:420px){.sales-followup-summary{gap:6px}.sales-followup-summary>div{padding:9px}.sales-followup-summary strong{font-size:18px}.sales-followup-summary span{font-size:9px}}
