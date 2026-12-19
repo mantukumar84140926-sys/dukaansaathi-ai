@@ -20,6 +20,7 @@ type SalesConversation = {
   replyDraft: string;
   status: "Needs review" | "Approved" | "Sent" | "Closed";
   createdAt: string;
+  followUpAt: string | null;
 };
 
 const KEY = "leadhunt-sales-agent-profile-v1";
@@ -110,17 +111,17 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
     return () => { active = false; };
   }, [cloudToken]);
 
-  async function updateConversationStatus(id: string, status: SalesConversation["status"]) {
+  async function updateConversation(id: string, updates: { status?: SalesConversation["status"]; followUpAt?: string | null }) {
     try {
       const response = await fetch("/api/sales-agent/conversations", {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + cloudToken },
-        body: JSON.stringify({ id, status }),
+        body: JSON.stringify({ id, ...updates }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not update status.");
       setConversations(current => current.map(item => item.id === id ? data.conversation as SalesConversation : item));
-      setHistoryMessage("Conversation status updated.");
+      setHistoryMessage("Conversation updated.");
     } catch (error) {
       setHistoryMessage(error instanceof Error ? error.message : "Could not update status.");
     }
@@ -319,12 +320,20 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
                 <div className="sales-agent-actions">
                   <label>
                     Status
-                    <select value={conversation.status} onChange={(event) => void updateConversationStatus(conversation.id, event.target.value as SalesConversation["status"])}>
+                    <select value={conversation.status} onChange={(event) => void updateConversation(conversation.id, { status: event.target.value as SalesConversation["status"] })}>
                       <option>Needs review</option>
                       <option>Approved</option>
                       <option>Sent</option>
                       <option>Closed</option>
                     </select>
+                  </label>
+                  <label>
+                    Follow-up reminder
+                    <input
+                      type="datetime-local"
+                      value={conversation.followUpAt ? new Date(new Date(conversation.followUpAt).getTime() - new Date(conversation.followUpAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ""}
+                      onChange={(event) => void updateConversation(conversation.id, { followUpAt: event.target.value ? new Date(event.target.value).toISOString() : null })}
+                    />
                   </label>
                   <button className="btn" type="button" onClick={() => { void navigator.clipboard?.writeText(conversation.replyDraft); }}>Copy saved reply</button>
                 </div>
