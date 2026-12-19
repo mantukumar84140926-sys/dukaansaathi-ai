@@ -10,7 +10,9 @@ const agents = [
   { key: "lead_finder", name: "Lead Finder" },
   { key: "lead_enrichment", name: "Lead Enrichment" },
   { key: "lead_scoring", name: "Lead Scoring" },
-  { key: "outreach", name: "Outreach Drafts" },
+  { key: "outreach", name: "Outreach Drafts", availability: "connected" },
+  { key: "outbound_delivery", name: "Outbound Delivery", availability: "not_connected" },
+  { key: "reply_followup", name: "Reply & Follow-up", availability: "not_connected" },
 ];
 
 async function authorize(request: Request) {
