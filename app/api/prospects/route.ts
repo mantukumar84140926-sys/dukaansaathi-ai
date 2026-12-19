@@ -31,7 +31,7 @@ async function findDuplicate(sql: ReturnType<typeof getSql>, workspaceId: string
     return companyMatch || emailMatch || websiteMatch;
   });
 }
-function serialize(row: Record<string, unknown>) { return { id: row.id, company: row.company, contact: row.contact, website: row.website, email: row.email, notes: row.notes, sourceUrl: row.source_url, verification: row.verification === "verified" ? "Verified" : "Unverified", leadScore: Number(row.lead_score || 0), completenessScore: Number(row.completeness_score || 0), scoreBand: String(row.score_band || "cold"), status: row.status === "qualified" ? "Qualified" : row.status === "contacted" ? "Contacted" : row.status === "in_conversation" ? "In conversation" : "New", createdAt: row.created_at }; }
+function serialize(row: Record<string, unknown>) { return { id: row.id, company: row.company, contact: row.contact, website: row.website, email: row.email, phone: row.phone || "", notes: row.notes, sourceUrl: row.source_url, emailSourceUrl: row.email_source_url || "", contactSourceUrl: row.contact_source_url || "", enrichmentStatus: row.enrichment_status || "pending", enrichmentEvidence: row.enrichment_evidence || {}, enrichedAt: row.enriched_at || null, verification: row.verification === "verified" ? "Verified" : "Unverified", leadScore: Number(row.lead_score || 0), completenessScore: Number(row.completeness_score || 0), scoreBand: String(row.score_band || "cold"), status: row.status === "qualified" ? "Qualified" : row.status === "contacted" ? "Contacted" : row.status === "in_conversation" ? "In conversation" : "New", createdAt: row.created_at }; }
 async function authorize(request: Request) {
   if (!isSameOrigin(request)) return { response: NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 }) };
   if (!process.env.DATABASE_URL) return { response: NextResponse.json({ error: "Cloud storage is not configured." }, { status: 503 }) };
@@ -40,7 +40,7 @@ async function authorize(request: Request) {
 }
 export async function GET(request: Request) {
   const auth = await authorize(request); if ("response" in auth) return auth.response;
-  try { const sql = getSql(); const rows = await sql`select id, company, contact, website, email, notes, source_url, verification, status, lead_score, completeness_score, score_band, created_at from prospects where workspace_id = ${auth.workspaceId} order by created_at desc limit 500`; return NextResponse.json({ ok: true, prospects: rows.map(row => serialize(row as Record<string, unknown>)) }); }
+  try { const sql = getSql(); const rows = await sql`select id, company, contact, website, email, phone, notes, source_url, email_source_url, contact_source_url, enrichment_status, enrichment_evidence, enriched_at, verification, status, lead_score, completeness_score, score_band, created_at from prospects where workspace_id = ${auth.workspaceId} order by created_at desc limit 500`; return NextResponse.json({ ok: true, prospects: rows.map(row => serialize(row as Record<string, unknown>)) }); }
   catch { return NextResponse.json({ error: "Could not load prospects." }, { status: 503 }); }
 }
 export async function POST(request: Request) {
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     const scores = qualityScores({ ...record, verification });
     const duplicate = await findDuplicate(sql, auth.workspaceId, { company, email: record.email, website: record.website });
     if (duplicate) return NextResponse.json({ error: "Possible duplicate: " + String(duplicate.company) + " already exists in this workspace.", duplicateId: duplicate.id }, { status: 409 });
-    const rows = await sql`insert into prospects (id, workspace_id, company, contact, website, email, notes, source_url, verification, status, lead_score, completeness_score, score_band) values (coalesce(${requestedId}::uuid, gen_random_uuid()), ${auth.workspaceId}, ${company}, ${record.contact}, ${record.website}, ${record.email}, ${record.notes}, ${record.sourceUrl}, ${verification}, ${statusDb}, ${scores.lead}, ${scores.completeness}, ${scores.band}) returning id, company, contact, website, email, notes, source_url, verification, status, lead_score, completeness_score, score_band, created_at`;
+    const rows = await sql`insert into prospects (id, workspace_id, company, contact, website, email, notes, source_url, verification, status, lead_score, completeness_score, score_band) values (coalesce(${requestedId}::uuid, gen_random_uuid()), ${auth.workspaceId}, ${company}, ${record.contact}, ${record.website}, ${record.email}, ${record.notes}, ${record.sourceUrl}, ${verification}, ${statusDb}, ${scores.lead}, ${scores.completeness}, ${scores.band}) returning id, company, contact, website, email, phone, notes, source_url, email_source_url, contact_source_url, enrichment_status, enrichment_evidence, enriched_at, verification, status, lead_score, completeness_score, score_band, created_at`;
     return NextResponse.json({ ok: true, prospect: serialize(rows[0] as Record<string, unknown>) }, { status: 201 });
   } catch { return NextResponse.json({ error: "Could not save prospect." }, { status: 503 }); }
 }
