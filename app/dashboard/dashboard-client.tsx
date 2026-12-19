@@ -27,7 +27,7 @@ type Prospect = {
 const STORAGE_KEY = "buyer-hunter-prospects-v1";
 
 function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
-function websiteHost(value: string) { try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : ""; } catch { return ""; } }
+function websiteHost(value: string) { const raw = value.trim(); if (!raw) return ""; try { const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : "https://" + raw; return new URL(withProtocol).hostname.toLowerCase().replace(/^www\./, "").replace(/\.$/, ""); } catch { return ""; } }
 function recordCompleteness(item: Pick<Prospect, "contact" | "website" | "email" | "notes">) {
   const contactComplete = Boolean(item.contact.trim());
   const emailComplete = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.email.trim());
