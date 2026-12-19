@@ -297,6 +297,42 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
           </div>
         )}
       </section>
+
+      <section className="sales-agent-reply">
+        <h3>Recent customer conversations</h3>
+        <p className="sales-agent-sync" role="status">{historyMessage}</p>
+        {conversations.length === 0 ? (
+          <p>No saved conversations yet. Generated reply drafts will appear here.</p>
+        ) : (
+          <div className="sales-agent-history">
+            {conversations.map((conversation) => (
+              <article className="sales-agent-draft" key={conversation.id}>
+                <div className="sales-agent-actions">
+                  <strong>{conversation.customerName || "Customer"} · {conversation.channel}</strong>
+                  <span>{new Date(conversation.createdAt).toLocaleString()}</span>
+                </div>
+                <p><strong>Customer:</strong> {conversation.customerMessage}</p>
+                <label>
+                  Saved reply draft
+                  <textarea value={conversation.replyDraft} readOnly rows={4} />
+                </label>
+                <div className="sales-agent-actions">
+                  <label>
+                    Status
+                    <select value={conversation.status} onChange={(event) => void updateConversationStatus(conversation.id, event.target.value as SalesConversation["status"])}>
+                      <option>Needs review</option>
+                      <option>Approved</option>
+                      <option>Sent</option>
+                      <option>Closed</option>
+                    </select>
+                  </label>
+                  <button className="btn" type="button" onClick={() => { void navigator.clipboard?.writeText(conversation.replyDraft); }}>Copy saved reply</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </section>
   );
 }
