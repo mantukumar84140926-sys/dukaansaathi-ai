@@ -23,6 +23,7 @@ export async function POST(request: Request) {
   const auth = await authorize(request); if ("response" in auth) return auth.response;
   try {
     const body = await request.json() as Record<string, unknown>; const company = clean(body.company,100);
+    const requestedId = typeof body.id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.id) ? body.id : null;
     if (!company) return NextResponse.json({ error: "Company name is required." }, { status: 400 });
     const status = statuses.includes(body.status as Status) ? body.status as Status : "New";
     const statusDb = status === "Qualified" ? "qualified" : status === "Contacted" ? "contacted" : status === "In conversation" ? "in_conversation" : "new";
