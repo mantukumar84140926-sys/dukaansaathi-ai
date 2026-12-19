@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Agent = { key: string; name: string; availability?: "connected" | "not_connected" };
 type Task = { id: string; workflow_id: string; agent_key: string; status: string; input: Record<string, unknown>; output: Record<string, unknown>; error_message: string; attempt_count: number; created_at: string; finished_at: string | null };
@@ -68,6 +68,22 @@ export default function AgentCommandCenter({ cloudToken, website, onProspectsCha
     } finally { setBusy(false); }
   }
 
+  const autoStartedFor = useRef<string>("");
+
+  useEffect(() => {
+    if (!website || !cloudToken || !snapshot || busy || autoStartedFor.current === website) return;
+    let currentHost = "";
+    try { currentHost = new URL(website).hostname.toLowerCase().replace(/^www\\./, ""); } catch { return; }
+    const alreadyResearched = snapshot.tasks.some(task => {
+      if (task.agent_key !== "lead_finder" || typeof task.input?.website !== "string") return false;
+      try { return new URL(task.input.website).hostname.toLowerCase().replace(/^www\\./, "") === currentHost; }
+      catch { return false; }
+    });
+    if (alreadyResearched) return;
+    autoStartedFor.current = website;
+    void runResearch();
+  }, [website, cloudToken, snapshot, busy]);
+
   const latestByAgent = (key: string) => snapshot?.tasks.find(task => task.agent_key === key);
   const formatTime = (value: string) => new Date(value).toLocaleString();
 
@@ -80,7 +96,7 @@ export default function AgentCommandCenter({ cloudToken, website, onProspectsCha
       <div className="buyer-plan-note"><b>Gmail connection:</b> {gmailStatus?.connected ? "Connected as " + gmailStatus.email + ". Secure OAuth tokens are stored encrypted; automated sending and replies are still being built." : "Not connected. Connect an authorized Gmail account to prepare the delivery integration."} <button type="button" className="btn btn-small btn-outline" onClick={connectGmail} disabled={!cloudToken || gmailBusy || !!gmailStatus?.connected}>{gmailBusy ? "Connecting..." : gmailStatus?.connected ? "Gmail connected" : "Connect Gmail →"}</button></div>
       <div className="buyer-search-controls">
         <button type="button" className="btn btn-primary" onClick={runResearch} disabled={!cloudToken || !website || busy}>{busy ? "Agents are working..." : "Run live research workflow →"}</button>
-        <span className="stat-foot">Uses Tavily live search. New records remain unverified until checked.</span>
+        <span className="stat-foot">Automatically starts once for a newly submitted website. New records remain unverified until checked.</span>
       </div>
       {message && <p className="buyer-plan-note" role="status">{message}</p>}
       {error && <p className="buyer-search-error" role="alert">{error}</p>}
