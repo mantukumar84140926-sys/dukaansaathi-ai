@@ -144,3 +144,6 @@
 .sales-agent-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .sales-agent-actions span{color:var(--cyan);font-size:11px}
 @media(max-width:640px){.sales-agent-grid{grid-template-columns:1fr}}
+
+.sales-agent-sync{margin:0;color:var(--cyan);font-size:11px;line-height:1.5}
+.sales-agent-form button:disabled{opacity:.65;cursor:wait}
