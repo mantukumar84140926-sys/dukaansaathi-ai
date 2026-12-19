@@ -23,7 +23,14 @@ function findPublicEmail(content: string) {
 }
 function findPublicPhone(content: string) {
   const matches = content.match(/(?:\+?\d[\d\s().-]{7,}\d)/g) || [];
-  for (const match of matches) { const digits = match.replace(/\D/g, ""); if (digits.length >= 8 && digits.length <= 15 && !/^0{8,}$/.test(digits)) return match.trim().replace(/\s+/g, " ").slice(0, 40); }
+  for (const match of matches) {
+    const digits = match.replace(/\D/g, "");
+    const position = content.indexOf(match);
+    const context = content.slice(Math.max(0, position - 140), Math.min(content.length, position + match.length + 140));
+    if (digits.length >= 8 && digits.length <= 15 && !/^0{8,}$/.test(digits) && /(phone|telephone|tel\\.?|call|contact|mobile|whatsapp)/i.test(context)) {
+      return match.trim().replace(/\s+/g, " ").slice(0, 40);
+    }
+  }
   return "";
 }
 async function enrichPublicContacts(candidates: Array<{ company: string; website: string; sourceUrl: string; notes: string; searchScore: number }>, apiKey: string) {
@@ -191,6 +198,12 @@ export async function POST(request: Request) {
     const enrichedCount = Array.from(contactEvidence.values()).filter(item => item.status === "enriched").length;
     const emailCount = Array.from(contactEvidence.values()).filter(item => Boolean(item.email)).length;
     const phoneCount = Array.from(contactEvidence.values()).filter(item => Boolean(item.phone)).length;
+    for (const candidate of candidates) {
+      const evidence = contactEvidence.get(normalizedWebsite(candidate.website));
+      await event(sql, auth.workspaceId, workflowId, enrichTask, "lead_enrichment", "contact_checked",
+        "Checked public contact details for " + candidate.company + ": " + (evidence?.status || "partial") + ".",
+        { company: candidate.company, website: candidate.website, status: evidence?.status || "partial", emailFound: Boolean(evidence?.email), phoneFound: Boolean(evidence?.phone), emailSourceUrl: evidence?.emailSourceUrl || "", contactSourceUrl: evidence?.contactSourceUrl || "" });
+    }
     await finishTask(sql, auth.workspaceId, workflowId, enrichTask, "lead_enrichment",
       { candidates: candidates.length, companiesChecked: enrichment.attempted, pagesExtracted: enrichment.extractedPages, publicEmailsFound: emailCount, publicPhonesFound: phoneCount, contactsWithEvidence: enrichedCount, note: "Only contact details extracted from the company's own website are recorded as publicly evidenced. No guessed emails or inferred people." },
       "Checked public company pages for " + enrichment.attempted + " companies; found " + emailCount + " public emails and " + phoneCount + " public phone numbers. Other records remain unverified.");
