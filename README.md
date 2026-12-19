@@ -54,8 +54,8 @@ npm run build
 
 ## Next implementation phases
 
-1. Add abuse protection and usage controls around the public search endpoint.
-2. Verify the deployed `/api/database-health`, `/api/workspace`, and `/api/prospects` routes end to end; add rate limiting and account recovery, then migrate outreach drafts to cloud storage.
+1. Add durable abuse protection and usage controls around public search and workspace creation.
+2. Add audit-friendly duplicate detection and recovery-safe prospect/draft migration; API-level prospect duplicate checks now supplement the dashboard check.
 3. Add scheduled discovery, deduplication logs and opt-in notifications.
 4. Connect approved outreach channels with rate limits, consent checks and human approval.
-5. Configure and verify production deployment, monitoring, privacy policy and terms.
+5. Verify the deployed database/workspace/prospect/draft routes end to end, then complete monitoring, privacy policy and terms before describing the app as production-ready.
