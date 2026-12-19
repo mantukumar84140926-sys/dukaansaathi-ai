@@ -197,6 +197,8 @@ export default function DashboardClient() {
     const duplicate = prospects.find((item) => item.id !== editingProspectId && ((companyKey && normalizedCompany(item.company) === companyKey) || (emailKey && item.email.trim().toLowerCase() === emailKey) || (hostKey && websiteHost(item.website) === hostKey)));
     if (duplicate) { setNotice("Possible duplicate: " + duplicate.company + " is already in your pipeline. Check the existing record before adding another."); return; }
     const existing = editingProspectId ? prospects.find((item) => item.id === editingProspectId) : undefined;
+    const calculatedLeadScore = (prospectWebsite.trim() ? 20 : 0) + (email.trim() ? 15 : 0) + (contact.trim() ? 10 : 0) + (notes.trim() ? 10 : 0) + (sourceUrl.trim() ? 25 : 0) + (verified && sourceUrl.trim() ? 20 : 0);
+    const calculatedCompleteness = (prospectWebsite.trim() ? 25 : 0) + (email.trim() ? 25 : 0) + (contact.trim() ? 20 : 0) + (notes.trim() ? 30 : 0);
     const next: Prospect = {
       id: existing?.id || crypto.randomUUID(),
       company: company.trim(),
@@ -208,6 +210,9 @@ export default function DashboardClient() {
       verification: verified && sourceUrl.trim() ? "Verified" : "Unverified",
       status: existing?.status || "New",
       createdAt: existing?.createdAt || new Date().toISOString(),
+      leadScore: calculatedLeadScore,
+      completenessScore: calculatedCompleteness,
+      scoreBand: calculatedLeadScore >= 75 ? "hot" : calculatedLeadScore >= 45 ? "warm" : "cold",
     };
     if (cloudToken) {
       try {
