@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
+import { getWorkspaceId, isSameOrigin } from "@/lib/workspace-auth";
 
 export const runtime = "nodejs";
 
  type TavilyResult = { title?: unknown; url?: unknown; content?: unknown; score?: unknown };
 
 export async function POST(request: Request) {
+  if (!isSameOrigin(request)) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
+  if (!process.env.DATABASE_URL) return NextResponse.json({ error: "Connect your cloud workspace before using live search." }, { status: 503 });
   try {
+    const workspaceId = await getWorkspaceId(request);
+    if (!workspaceId) return NextResponse.json({ error: "Connect your cloud workspace before using live search." }, { status: 401 });
     const apiKey = process.env.TAVILY_API_KEY;
     if (!apiKey) return NextResponse.json({ error: "Live search is not configured yet. Add TAVILY_API_KEY in the hosting environment." }, { status: 503 });
     const body = await request.json() as { query?: unknown; maxResults?: unknown };
