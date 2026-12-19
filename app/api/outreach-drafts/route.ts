@@ -73,7 +73,8 @@ export async function POST(request: Request) {
     const draft = parseDraft(body);
     if (!draft) return NextResponse.json({ error: "A valid draft ID, channel and message are required." }, { status: 400 });
     const sql = getSql();
-    const rows = await sql`insert into outreach_drafts (id, workspace_id, prospect_id, company, channel, subject, body, status) values (${draft.id}::uuid, ${auth.workspaceId}, case when ${draft.prospectId}::uuid is not null and exists (select 1 from prospects where id = ${draft.prospectId}::uuid and workspace_id = ${auth.workspaceId}) then ${draft.prospectId}::uuid else null end, ${draft.company}, ${draft.channel}, ${draft.subject}, ${draft.message}, ${draft.status}) returning id, prospect_id, company, channel, subject, body, status, created_at`;
+    const rows = await sql`insert into outreach_drafts (id, workspace_id, prospect_id, company, channel, subject, body, status) values (${draft.id}::uuid, ${auth.workspaceId}, case when ${draft.prospectId}::uuid is not null and exists (select 1 from prospects where id = ${draft.prospectId}::uuid and workspace_id = ${auth.workspaceId}) then ${draft.prospectId}::uuid else null end, ${draft.company}, ${draft.channel}, ${draft.subject}, ${draft.message}, ${draft.status}) on conflict (id) do update set prospect_id = excluded.prospect_id, company = excluded.company, channel = excluded.channel, subject = excluded.subject, body = excluded.body, status = excluded.status, updated_at = now() where outreach_drafts.workspace_id = excluded.workspace_id returning id, prospect_id, company, channel, subject, body, status, created_at`;
+    if (!rows.length) return NextResponse.json({ error: "Draft ID is already used by another workspace." }, { status: 409 });
     return NextResponse.json({ ok: true, draft: serialize(rows[0] as Record<string, unknown>) }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Could not save outreach draft." }, { status: 503 });
