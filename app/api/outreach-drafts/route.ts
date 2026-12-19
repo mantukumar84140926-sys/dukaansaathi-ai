@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const channels = ["Email", "LinkedIn", "WhatsApp", "Instagram"] as const;
 type Channel = typeof channels[number];
-type DraftStatus = "Needs review" | "Approved";
+type DraftStatus = "Needs review" | "Approved" | "Sent";
 
 function clean(value: unknown, max: number) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -20,7 +20,8 @@ function serialize(row: Record<string, unknown>) {
     channel: row.channel === "linkedin" ? "LinkedIn" : row.channel === "whatsapp" ? "WhatsApp" : row.channel === "instagram" ? "Instagram" : "Email",
     subject: row.subject || "",
     message: row.body || "",
-    status: row.status === "approved" ? "Approved" : "Needs review",
+    status: row.status === "sent" ? "Sent" : row.status === "approved" ? "Approved" : "Needs review",
+    sentAt: row.sent_at || null,
     createdAt: row.created_at,
   };
 }
@@ -40,7 +41,7 @@ function validId(value: unknown) {
 }
 function parseDraft(body: Record<string, unknown>) {
   const channel = channels.includes(body.channel as Channel) ? body.channel as Channel : null;
-  const status: DraftStatus = body.status === "Approved" ? "Approved" : "Needs review";
+  const status: DraftStatus = body.status === "Sent" ? "Sent" : body.status === "Approved" ? "Approved" : "Needs review";
   const message = clean(body.message, 12000);
   const id = validId(body.id);
   if (!channel || !message || !id) return null;
@@ -51,7 +52,7 @@ function parseDraft(body: Record<string, unknown>) {
     channel: channel === "LinkedIn" ? "linkedin" : channel === "WhatsApp" ? "whatsapp" : channel === "Instagram" ? "instagram" : "email",
     subject: clean(body.subject, 500),
     message,
-    status: status === "Approved" ? "approved" : "draft",
+    status: status === "Sent" ? "sent" : status === "Approved" ? "approved" : "draft",
   };
 }
 export async function GET(request: Request) {
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
   if ("response" in auth) return auth.response;
   try {
     const sql = getSql();
-    const rows = await sql`select id, prospect_id, company, channel, subject, body, status, created_at from outreach_drafts where workspace_id = ${auth.workspaceId} order by created_at desc limit 10`;
+    const rows = await sql`select id, prospect_id, company, channel, subject, body, status, sent_at, created_at from outreach_drafts where workspace_id = ${auth.workspaceId} order by created_at desc limit 10`;
     return NextResponse.json({ ok: true, drafts: rows.map((row) => serialize(row as Record<string, unknown>)) });
   } catch {
     return NextResponse.json({ error: "Could not load outreach drafts." }, { status: 503 });
@@ -73,8 +74,31 @@ export async function POST(request: Request) {
     const draft = parseDraft(body);
     if (!draft) return NextResponse.json({ error: "A valid draft ID, channel and message are required." }, { status: 400 });
     const sql = getSql();
-    const rows = await sql`insert into outreach_drafts (id, workspace_id, prospect_id, company, channel, subject, body, status) values (${draft.id}::uuid, ${auth.workspaceId}, case when ${draft.prospectId}::uuid is not null and exists (select 1 from prospects where id = ${draft.prospectId}::uuid and workspace_id = ${auth.workspaceId}) then ${draft.prospectId}::uuid else null end, ${draft.company}, ${draft.channel}, ${draft.subject}, ${draft.message}, ${draft.status}) on conflict (id) do update set prospect_id = excluded.prospect_id, company = excluded.company, channel = excluded.channel, subject = excluded.subject, body = excluded.body, status = excluded.status, updated_at = now() where outreach_drafts.workspace_id = excluded.workspace_id returning id, prospect_id, company, channel, subject, body, status, created_at`;
-    if (!rows.length) return NextResponse.json({ error: "Draft ID is already used by another workspace." }, { status: 409 });
+    // Serialize writes per workspace so simultaneous requests cannot exceed the 10-draft cap.
+    // Existing IDs in this workspace remain editable even when the workspace already has 10 drafts.
+    const rows = await sql`with lock as materialized (
+      select pg_advisory_xact_lock(hashtext(${auth.workspaceId}::text), hashtext('outreach_drafts_limit'))
+    ), existing as materialized (
+      select id from outreach_drafts, lock
+      where id = ${draft.id}::uuid and workspace_id = ${auth.workspaceId}
+    ), capacity as materialized (
+      select count(*) < 10 as allowed from outreach_drafts, lock
+      where workspace_id = ${auth.workspaceId}
+    )
+    insert into outreach_drafts (id, workspace_id, prospect_id, company, channel, subject, body, status)
+    select ${draft.id}::uuid, ${auth.workspaceId},
+      case when ${draft.prospectId}::uuid is not null and exists (
+        select 1 from prospects where id = ${draft.prospectId}::uuid and workspace_id = ${auth.workspaceId}
+      ) then ${draft.prospectId}::uuid else null end,
+      ${draft.company}, ${draft.channel}, ${draft.subject}, ${draft.message}, 'draft'
+    from lock
+    where exists (select 1 from existing) or (select allowed from capacity)
+    on conflict (id) do update set prospect_id = excluded.prospect_id, company = excluded.company,
+      channel = excluded.channel, subject = excluded.subject, body = excluded.body,
+      status = excluded.status, sent_at = null, updated_at = now()
+    where outreach_drafts.workspace_id = excluded.workspace_id
+    returning id, prospect_id, company, channel, subject, body, status, sent_at, created_at`;
+    if (!rows.length) return NextResponse.json({ error: "This workspace already has 10 saved drafts. Edit or delete an existing draft before adding another." }, { status: 409 });
     return NextResponse.json({ ok: true, draft: serialize(rows[0] as Record<string, unknown>) }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Could not save outreach draft." }, { status: 503 });
@@ -88,7 +112,7 @@ export async function PATCH(request: Request) {
     const draft = parseDraft(body);
     if (!draft) return NextResponse.json({ error: "A valid draft ID, channel and message are required." }, { status: 400 });
     const sql = getSql();
-    const rows = await sql`update outreach_drafts set prospect_id = case when ${draft.prospectId}::uuid is not null and exists (select 1 from prospects where id = ${draft.prospectId}::uuid and workspace_id = ${auth.workspaceId}) then ${draft.prospectId}::uuid else null end, company = ${draft.company}, channel = ${draft.channel}, subject = ${draft.subject}, body = ${draft.message}, status = ${draft.status}, updated_at = now() where id = ${draft.id}::uuid and workspace_id = ${auth.workspaceId} returning id, prospect_id, company, channel, subject, body, status, created_at`;
+    const rows = await sql`update outreach_drafts set prospect_id = case when ${draft.prospectId}::uuid is not null and exists (select 1 from prospects where id = ${draft.prospectId}::uuid and workspace_id = ${auth.workspaceId}) then ${draft.prospectId}::uuid else null end, company = ${draft.company}, channel = ${draft.channel}, subject = ${draft.subject}, body = ${draft.message}, status = ${draft.status}, sent_at = case when ${draft.status} = 'sent' then coalesce(sent_at, now()) else null end, updated_at = now() where id = ${draft.id}::uuid and workspace_id = ${auth.workspaceId} and (${draft.status} <> 'sent' or status in ('approved', 'sent')) returning id, prospect_id, company, channel, subject, body, status, sent_at, created_at`;
     if (!rows.length) return NextResponse.json({ error: "Draft not found." }, { status: 404 });
     return NextResponse.json({ ok: true, draft: serialize(rows[0] as Record<string, unknown>) });
   } catch {

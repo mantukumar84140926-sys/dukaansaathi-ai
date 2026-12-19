@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import GmailConnection from "./gmail-connection";
 
 type Prospect = {
   id: string;
@@ -27,7 +28,8 @@ type SavedDraft = {
   channel: string;
   subject: string;
   message: string;
-  status: "Needs review" | "Approved";
+  status: "Needs review" | "Approved" | "Sent";
+  sentAt?: string | null;
   createdAt: string;
 };
 
@@ -59,6 +61,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
   const [notice, setNotice] = useState("Choose a researched prospect to prepare a draft.");
   const [storageReady, setStorageReady] = useState(false);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [savingGmailDraftId, setSavingGmailDraftId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -151,6 +154,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
         prospectId: selected.id, company: selected.company, channel,
         subject: channel === "Email" ? subject.trim() : "", message: message.trim(),
         status: "Needs review",
+        sentAt: null,
       };
       if (cloudToken) {
         try {
@@ -261,7 +265,78 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       }
     }
     setSaved((items) => items.map((item) => item.id === id ? { ...item, status: "Approved" } : item));
-    setNotice("Marked approved for your records only. No channel is connected and nothing was sent.");
+    setNotice("Marked approved for your records only. Nothing has been sent yet.");
+  }
+
+  async function markSentManually(id: string) {
+    const draft = saved.find((item) => item.id === id);
+    if (!draft || draft.status !== "Approved") {
+      setNotice("Only an approved draft can be marked as manually sent.");
+      return;
+    }
+    if (!window.confirm("Have you already sent this message yourself in Gmail or the selected channel? LeadHunt will only record the status.")) return;
+    if (cloudToken) {
+      try {
+        const response = await fetch("/api/outreach-drafts", {
+          method: "PATCH",
+          headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" },
+          body: JSON.stringify({ ...draft, status: "Sent" }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Sent status could not be saved.");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Sent status could not be saved.");
+        return;
+      }
+    }
+    setSaved((items) => items.map((item) => item.id === id ? { ...item, status: "Sent", sentAt: new Date().toISOString() } : item));
+    setNotice("Marked as manually sent. LeadHunt did not send the message; confirm it was sent in the channel first.");
+  }
+
+  function openGmailCompose(draft: SavedDraft) {
+    if (draft.channel !== "Email") {
+      setNotice("Gmail compose is available for Email drafts only.");
+      return;
+    }
+    const recipient = prospects.find((item) => item.id === draft.prospectId)?.email.trim() || "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      setNotice("Add a valid work email to this prospect before opening Gmail compose.");
+      return;
+    }
+    const params = new URLSearchParams({ view: "cm", fs: "1", to: recipient, su: draft.subject, body: draft.message });
+    window.open("https://mail.google.com/mail/?" + params.toString(), "_blank", "noopener,noreferrer");
+    setNotice("Gmail compose opened with the recipient, subject and draft. Review it in Gmail and press Send yourself; LeadHunt has not sent anything.");
+  }
+
+  async function saveToGmail(draft: SavedDraft) {
+    if (draft.channel !== "Email" || draft.status !== "Approved") {
+      setNotice("Only approved Email drafts can be saved to Gmail.");
+      return;
+    }
+    const recipient = prospects.find((item) => item.id === draft.prospectId)?.email.trim() || "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      setNotice("Add a valid recipient email to this prospect first.");
+      return;
+    }
+    if (!cloudToken) {
+      setNotice("Connect the secure LeadHunt workspace first.");
+      return;
+    }
+    setSavingGmailDraftId(draft.id);
+    try {
+      const response = await fetch("/api/gmail/drafts", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ draftId: draft.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Gmail draft could not be saved.");
+      setNotice("Saved to your Gmail Drafts folder. LeadHunt did not send the email.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save the Gmail draft.");
+    } finally {
+      setSavingGmailDraftId(null);
+    }
   }
 
   async function copyMessage(text: string) {
@@ -279,6 +354,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
         <div><span className="panel-icon amber">✉</span><div><h2>Personalized outreach drafts</h2><p>Prepare editable messages for a prospect you have researched.</p></div></div>
         <span className="step-pill">{saved.length} / 10 FREE</span>
       </div>
+      <GmailConnection cloudToken={cloudToken} />
       <div className="outreach-form-grid">
         <label>Researched prospect
           <select value={prospectId} onChange={(event) => setProspectId(event.target.value)}>
@@ -305,13 +381,13 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       {saved.length > 0 && <div className="saved-outreach-list">
         <div className="saved-outreach-toolbar"><h3>Saved drafts</h3><button type="button" className="btn btn-small btn-outline" onClick={exportDrafts}>Export drafts CSV</button></div>
         {saved.map((draft) => <article className="saved-outreach-item" key={draft.id}>
-          <div className="saved-outreach-head"><b>{draft.company}</b><span>{draft.channel}</span><span className={draft.status === "Approved" ? "draft-status approved" : "draft-status"}>{draft.status}</span></div>
+          <div className="saved-outreach-head"><b>{draft.company}</b><span>{draft.channel}</span><span className={draft.status === "Sent" ? "draft-status sent" : draft.status === "Approved" ? "draft-status approved" : "draft-status"}>{draft.status === "Sent" ? "Sent manually" : draft.status}</span></div>
           {draft.subject && <b className="saved-outreach-subject">{draft.subject}</b>}
           <p>{draft.message}</p>
-          <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.status !== "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
+          <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.channel === "Email" && draft.status === "Approved" && <><button type="button" className="btn btn-small btn-primary" onClick={() => saveToGmail(draft)} disabled={savingGmailDraftId === draft.id}>{savingGmailDraftId === draft.id ? "Saving..." : "Save to Gmail Drafts"}</button><button type="button" className="btn btn-small btn-outline" onClick={() => openGmailCompose(draft)}>Open Gmail compose</button></>}{draft.status === "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => markSentManually(draft.id)}>Mark sent manually</button>}{draft.status === "Needs review" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
         </article>)}
       </div>}
-      <div className="approval-safety">Storage: drafts sync to your token-protected Neon workspace when cloud sync is connected; a browser copy is also retained. “Mark approved” is a record-keeping step, not a send action. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
+      <div className="approval-safety">Storage: drafts sync to your token-protected Neon workspace when cloud sync is connected; a browser copy is also retained. “Mark approved” is a review record; after you actually send a message yourself, use “Mark sent manually” to update the tracker. That button does not send anything. “Open in Gmail” is available only after an Email draft is marked Approved and opens a prefilled Gmail compose window; you must review and press Send in Gmail yourself. The connected Gmail option saves an approved email to your Gmail Drafts folder only; it never sends. The compose handoff remains available as a manual alternative. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
     </section>
   );
 }
