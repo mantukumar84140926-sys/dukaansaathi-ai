@@ -72,13 +72,17 @@ export async function POST(request: Request) {
   if ("response" in auth) return auth.response;
   const apiKey = process.env.TAVILY_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "Live discovery requires TAVILY_API_KEY in the hosting environment." }, { status: 503 });
-  let body: { website?: unknown; market?: unknown };
+  let body: { website?: unknown; profile?: { businessName?: unknown; industry?: unknown; description?: unknown } };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request body." }, { status: 400 }); }
   if (typeof body.website !== "string" || body.website.length > 500) return NextResponse.json({ error: "Enter the business website first." }, { status: 400 });
   let source: URL;
   try { source = new URL(body.website); } catch { return NextResponse.json({ error: "Enter a valid website URL." }, { status: 400 }); }
   if (source.protocol !== "https:" || !source.hostname.includes(".") || source.username || source.password) return NextResponse.json({ error: "Use a public HTTPS business website." }, { status: 400 });
-  const market = typeof body.market === "string" ? body.market.trim().slice(0, 80) : "Global";
+  const profile = {
+    businessName: typeof body.profile?.businessName === "string" ? body.profile.businessName.trim().slice(0, 120) : "",
+    industry: typeof body.profile?.industry === "string" ? body.profile.industry.trim().slice(0, 120) : "",
+    description: typeof body.profile?.description === "string" ? body.profile.description.trim().slice(0, 400) : "",
+  };
   const workflowId = randomUUID();
   const sql = getSql();
   let completed = 0;
@@ -87,9 +91,9 @@ export async function POST(request: Request) {
   const taskIds: Record<string, string> = {};
 
   try {
-    const finderTask = await beginTask(sql, auth.workspaceId, workflowId, "lead_finder", { website: source.toString(), market });
+    const finderTask = await beginTask(sql, auth.workspaceId, workflowId, "lead_finder", { website: source.toString(), profile });
     taskIds.lead_finder = finderTask;
-    const query = `companies that may buy from or partner with ${source.hostname} ${market === "Global" ? "" : market} business website`.trim();
+    const query = `companies that may need ${profile.industry || "the products or services"} offered by ${profile.businessName || source.hostname}. ${profile.description} Find potential business customers, buyers, distributors, and strategic partners. Official company websites preferred.`.trim();
     const response = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
