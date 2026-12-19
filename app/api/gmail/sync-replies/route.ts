@@ -52,9 +52,9 @@ function extractText(part: any): string {
 }
 function classify(message: string) {
   const text = message.toLowerCase();
-  if (/\\b(unsubscribe|remove me|stop emailing|stop contacting|do not contact|don't contact|opt out)\\b/.test(text)) return "opt_out";
-  if (/\\b(not interested|no thanks|no thank you|not a fit|please don't|do not send)\\b/.test(text)) return "negative";
-  if (/\\b(interested|sounds good|let's talk|lets talk|schedule|meeting|call|pricing|quote|demo|more information)\\b/.test(text)) return "positive";
+  if (/\b(unsubscribe|remove me|stop emailing|stop contacting|do not contact|don't contact|opt out)\b/.test(text)) return "opt_out";
+  if (/\b(not interested|no thanks|no thank you|not a fit|please don't|do not send)\b/.test(text)) return "negative";
+  if (/\b(interested|sounds good|let's talk|lets talk|schedule|meeting|call|pricing|quote|demo|more information)\b/.test(text)) return "positive";
   return "other";
 }
 function replyDraft(kind: string) {
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
         const payload = message.payload || {};
         const headers = Array.isArray(payload.headers) ? payload.headers as Array<{ name?: string; value?: string }> : [];
         const from = header(headers, "From");
-        const senderMatch = from.match(/<([^>]+)>/) || from.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);
+        const senderMatch = from.match(/<([^>]+)>/) || from.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
         const senderEmail = (senderMatch?.[1] || senderMatch?.[0] || "").trim().toLowerCase();
         if (!senderEmail || senderEmail === connection.email.toLowerCase()) continue;
         const prospect = prospectByEmail.get(senderEmail);
