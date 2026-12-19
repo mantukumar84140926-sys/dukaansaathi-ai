@@ -15,7 +15,7 @@ LeadHunt AI is an early-stage, approval-first prospect research workspace built 
 
 ## Important limitations
 
-- Prospects, website analysis and outreach drafts are currently stored in browser local storage. Account login, cloud persistence and cross-device sync are not connected yet. A dedicated multi-tenant schema draft with row-level security is provided at `supabase/schema-draft.sql`; it has not been applied to a database.
+- Prospects, website analysis and outreach drafts are currently stored in browser local storage. Account login, cloud persistence and cross-device sync are not connected yet. A Neon PostgreSQL connection helper and `/api/database-health` connectivity check are prepared. The initial SQL schema is at `neon/migrations/001_initial.sql` and must be applied to the dedicated Neon project before cloud records can be stored. The existing Supabase draft at `supabase/schema-draft.sql` is separate and is not used by Neon.
 - Live web search is a research aid, not a verified buyer feed. Search snippets and relevance scores do not prove that a company is a buyer or that contact details are current.
 - Qualification is a transparent checklist score, not an AI prediction or proof of purchase intent.
 - Outreach drafts are template-based, not AI-generated. Outbound email, WhatsApp, LinkedIn and Instagram integrations are not connected. Nothing is sent automatically.
@@ -34,6 +34,7 @@ LeadHunt AI is an early-stage, approval-first prospect research workspace built 
 ## Environment variables
 
 - `TAVILY_API_KEY` — server-side key required for live buyer search. Configure it in the hosting provider's environment settings; never commit the value.
+- `DATABASE_URL` — Neon PostgreSQL connection string. Keep it server-side and configure it in the hosting provider's environment settings; never commit the value.
 
 Third-party search, database, email and messaging services may have free-tier limits or paid usage. No provider costs are assumed to be zero.
 
@@ -54,7 +55,7 @@ npm run build
 ## Next implementation phases
 
 1. Add abuse protection and usage controls around the public search endpoint.
-2. Provision a dedicated LeadHunt AI Supabase project, review and apply `supabase/schema-draft.sql`, then connect authentication and tenant-scoped cloud storage.
+2. Configure `DATABASE_URL` for the dedicated Neon project, apply `neon/migrations/001_initial.sql`, verify `/api/database-health`, then implement authentication and tenant-scoped cloud storage.
 3. Add scheduled discovery, deduplication logs and opt-in notifications.
 4. Connect approved outreach channels with rate limits, consent checks and human approval.
 5. Configure and verify production deployment, monitoring, privacy policy and terms.
