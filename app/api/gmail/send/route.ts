@@ -63,6 +63,7 @@ export async function POST(request: Request) {
   if ("response" in auth) return auth.response;
   let draftId = "";
   let claimed = false;
+  let gmailAccepted = false;
   const sql = getSql();
   try {
     const body = await request.json() as { draftId?: unknown };
@@ -103,13 +104,16 @@ export async function POST(request: Request) {
     if (!connections.length) throw new Error("Connect Gmail before sending an approved email.");
     const connection = connections[0] as { email: string; encrypted_tokens: string; scope: string };
     if (!connection.scope?.split(" ").includes("https://www.googleapis.com/auth/gmail.send")) throw new Error("Reconnect Gmail and approve the Gmail send permission.");
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    if (!clientId || !clientSecret) throw new Error("Google OAuth client configuration is missing.");
     const key = encryptionKey();
     const tokens = decryptTokens(connection.encrypted_tokens, key);
 
     const refreshed = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID || "", client_secret: process.env.GOOGLE_CLIENT_SECRET || "", refresh_token: tokens.refresh_token, grant_type: "refresh_token" }),
+      body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: tokens.refresh_token, grant_type: "refresh_token" }),
       signal: AbortSignal.timeout(15000),
     });
     const refreshedData = await refreshed.json() as { access_token?: string; expires_in?: number; scope?: string; error?: string };
@@ -126,12 +130,13 @@ export async function POST(request: Request) {
     });
     const gmailResult = await gmailResponse.json() as { id?: string; threadId?: string; error?: { message?: string } };
     if (!gmailResponse.ok || !gmailResult.id) throw new Error(gmailResult.error?.message || "Gmail did not confirm message delivery.");
+    gmailAccepted = true;
 
     await sql`update outreach_drafts set status = 'sent', sent_at = now(), updated_at = now() where id = ${draft.id}::uuid and workspace_id = ${auth.workspaceId} and status = 'sending'`;
     await sql`insert into agent_events (workspace_id, agent_key, event_type, message, details) values (${auth.workspaceId}, 'outbound_delivery', 'email_sent', ${"Approved email sent to " + draft.recipient}, ${JSON.stringify({ draftId: draft.id, company: draft.company, gmailMessageId: gmailResult.id, threadId: gmailResult.threadId || null })}::jsonb)`;
     return NextResponse.json({ ok: true, status: "sent", message: "Email sent successfully through the connected Gmail account." });
   } catch (error) {
-    if (claimed && draftId) {
+    if (claimed && draftId && !gmailAccepted) {
       try {
         await sql`update outreach_drafts set status = 'approved', updated_at = now() where id = ${draftId}::uuid and workspace_id = ${auth.workspaceId} and status = 'sending'`;
         await sql`insert into agent_events (workspace_id, agent_key, event_type, message, details) values (${auth.workspaceId}, 'outbound_delivery', 'email_send_failed', 'Approved email was not confirmed as sent.', ${JSON.stringify({ draftId, error: error instanceof Error ? error.message : "Unknown send error" })}::jsonb)`;
