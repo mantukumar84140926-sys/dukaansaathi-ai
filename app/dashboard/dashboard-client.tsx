@@ -27,7 +27,13 @@ const STORAGE_KEY = "buyer-hunter-prospects-v1";
 
 function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
 function websiteHost(value: string) { try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : ""; } catch { return ""; } }
-function recordCompleteness(item: Pick<Prospect, "contact" | "website" | "email" | "notes">) { return (item.website ? 25 : 0) + (item.email ? 25 : 0) + (item.contact ? 20 : 0) + (item.notes ? 30 : 0); }
+function recordCompleteness(item: Pick<Prospect, "contact" | "website" | "email" | "notes">) {
+  const contactComplete = Boolean(item.contact.trim());
+  const emailComplete = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.email.trim());
+  const websiteComplete = Boolean(websiteHost(item.website));
+  const notesComplete = Boolean(item.notes.trim());
+  return (websiteComplete ? 25 : 0) + (emailComplete ? 25 : 0) + (contactComplete ? 20 : 0) + (notesComplete ? 30 : 0);
+}
 function qualificationScore(item: Pick<Prospect, "contact" | "website" | "email" | "notes" | "sourceUrl" | "verification">) { return (item.website ? 20 : 0) + (item.email ? 15 : 0) + (item.contact ? 10 : 0) + (item.notes ? 10 : 0) + (item.sourceUrl ? 25 : 0) + (item.verification === "Verified" ? 20 : 0); }
 function qualificationPriority(item: Prospect) { const score = qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" }); return score >= 75 ? "High" : score >= 45 ? "Medium" : "Low"; }
 function normalizeProspect(value: unknown): Prospect | null {
