@@ -311,7 +311,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
           <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.status !== "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
         </article>)}
       </div>}
-      <div className="approval-safety">Safety: drafts are stored only in this browser; prospect records may sync to your cloud workspace. “Mark approved” is a record-keeping step, not a send action. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
+      <div className="approval-safety">Storage: drafts sync to your token-protected Neon workspace when cloud sync is connected; a browser copy is also retained. “Mark approved” is a record-keeping step, not a send action. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
     </section>
   );
 }
