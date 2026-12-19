@@ -27,9 +27,13 @@ function encryptTokens(value: unknown, key: Buffer) {
 
 export async function GET(request: Request) {
   const base = baseUrl(request);
-  const redirect = (result: string) => NextResponse.redirect(new URL("/dashboard?gmail=" + encodeURIComponent(result), base));
+  const redirect = (result: string) => { const response = NextResponse.redirect(new URL("/dashboard?gmail=" + encodeURIComponent(result), base)); response.cookies.set("leadhut_gmail_oauth_state", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/gmail/callback", maxAge: 0 }); return response; };
   const incoming = new URL(request.url);
   const state = incoming.searchParams.get("state");
+  const cookieHeader = request.headers.get("cookie") || "";
+  const cookiePair = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("leadhut_gmail_oauth_state="));
+  const cookieState = cookiePair ? decodeURIComponent(cookiePair.slice("leadhut_gmail_oauth_state=".length)) : "";
+  if (!state || !cookieState || cookieState !== state) return redirect("invalid_state");
   const code = incoming.searchParams.get("code");
   const oauthError = incoming.searchParams.get("error");
   if (oauthError) {
