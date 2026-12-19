@@ -272,6 +272,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       setNotice("Only an approved draft can be marked as manually sent.");
       return;
     }
+    if (!window.confirm("Have you already sent this message yourself in Gmail or the selected channel? LeadHunt will only record the status.")) return;
     if (cloudToken) {
       try {
         const response = await fetch("/api/outreach-drafts", {
