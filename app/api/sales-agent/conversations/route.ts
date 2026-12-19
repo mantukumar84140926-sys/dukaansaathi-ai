@@ -27,6 +27,7 @@ function serialize(row: Record<string, unknown>) {
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    followUpAt: row.follow_up_at,
   };
 }
 
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
     const sql = getSql();
     const rows = await sql`insert into workspace_sales_conversations (workspace_id, channel, customer_name, customer_message, reply_draft)
       values (${auth.workspaceId}, ${channel}, ${customerName}, ${customerMessage}, ${replyDraft})
-      returning id, channel, customer_name, customer_message, reply_draft, status, created_at, updated_at`;
+      returning id, channel, customer_name, customer_message, reply_draft, status, created_at, updated_at, follow_up_at`;
     return NextResponse.json({ ok: true, conversation: serialize(rows[0] as Record<string, unknown>) }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Could not save conversation." }, { status: 503 });
@@ -70,15 +71,25 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id : "";
-    const status = ["Needs review", "Approved", "Sent", "Closed"].includes(String(body.status)) ? String(body.status) : "";
-    if (!id || !status) return NextResponse.json({ error: "Conversation ID and a valid status are required." }, { status: 400 });
+    const status = typeof body.status === "string" && ["Needs review", "Approved", "Sent", "Closed"].includes(body.status) ? body.status : null;
+    const hasFollowUp = Object.prototype.hasOwnProperty.call(body, "followUpAt");
+    const followUpAt = typeof body.followUpAt === "string" && body.followUpAt.trim()
+      ? new Date(body.followUpAt)
+      : null;
+    if (!id || (!status && !hasFollowUp)) return NextResponse.json({ error: "Conversation ID and an update are required." }, { status: 400 });
+    if (hasFollowUp && body.followUpAt && (!followUpAt || Number.isNaN(followUpAt.getTime()))) {
+      return NextResponse.json({ error: "Enter a valid follow-up date and time." }, { status: 400 });
+    }
     const sql = getSql();
-    const rows = await sql`update workspace_sales_conversations set status=${status}, updated_at=now()
-      where id=${id}::uuid and workspace_id=${auth.workspaceId}
-      returning id, channel, customer_name, customer_message, reply_draft, status, created_at, updated_at`;
+    const rows = await sql`update workspace_sales_conversations
+      set status = coalesce(${status}, status),
+          follow_up_at = case when ${hasFollowUp} then ${followUpAt?.toISOString() ?? null}::timestamptz else follow_up_at end,
+          updated_at = now()
+      where id = ${id}::uuid and workspace_id = ${auth.workspaceId}
+      returning id, channel, customer_name, customer_message, reply_draft, status, created_at, updated_at, follow_up_at`;
     if (!rows.length) return NextResponse.json({ error: "Conversation not found." }, { status: 404 });
     return NextResponse.json({ ok: true, conversation: serialize(rows[0] as Record<string, unknown>) });
   } catch {
-    return NextResponse.json({ error: "Could not update conversation status." }, { status: 503 });
+    return NextResponse.json({ error: "Could not update conversation." }, { status: 503 });
   }
 }
