@@ -130,17 +130,18 @@ export async function GET(request: Request) {
   if ("response" in auth) return auth.response;
   try {
     const sql = getSql();
-    const [tasks, events, counts, gmailRows] = await Promise.all([
+    const [tasks, events, counts, gmailRows, replies] = await Promise.all([
       sql`select id, workflow_id, agent_key, status, input, output, error_message, attempt_count, started_at, finished_at, created_at, updated_at from agent_tasks where workspace_id=${auth.workspaceId} order by created_at desc limit 40`,
       sql`select id, workflow_id, task_id, agent_key, event_type, message, details, created_at from agent_events where workspace_id=${auth.workspaceId} order by created_at desc, id desc limit 60`,
       sql`select count(*)::int as total, count(*) filter (where verification='verified')::int as verified, coalesce(round(avg(lead_score)),0)::int as average_lead_score, coalesce(round(avg(completeness_score)),0)::int as average_completeness from prospects where workspace_id=${auth.workspaceId}`,
-      sql`select scope from workspace_gmail_connections where workspace_id=${auth.workspaceId} limit 1`
+      sql`select scope from workspace_gmail_connections where workspace_id=${auth.workspaceId} limit 1`,
+      sql`select id, customer_name, customer_message, reply_draft, status, sender_email, created_at from workspace_sales_conversations where workspace_id=${auth.workspaceId} and gmail_message_id is not null order by created_at desc limit 12`
     ]);
     const gmailScopes = String(gmailRows[0]?.scope || "").split(" ");
     const gmailCanSend = gmailScopes.includes("https://www.googleapis.com/auth/gmail.send");
     const gmailCanRead = gmailScopes.includes("https://www.googleapis.com/auth/gmail.readonly");
     const currentAgents = agents.map(agent => agent.key === "outbound_delivery" ? { ...agent, availability: gmailCanSend ? "connected" : "not_connected" } : agent.key === "reply_followup" ? { ...agent, availability: gmailCanRead ? "connected" : "not_connected" } : agent);
-    return NextResponse.json({ ok: true, tasks, events, prospects: counts[0] || { total: 0, verified: 0 }, agents: currentAgents });
+    return NextResponse.json({ ok: true, tasks, events, replies, prospects: counts[0] || { total: 0, verified: 0 }, agents: currentAgents });
   } catch {
     return NextResponse.json({ error: "Could not load agent activity." }, { status: 503 });
   }
