@@ -366,7 +366,7 @@ export default function DashboardClient() {
             <section className="panel setup-panel"><div className="panel-title"><div><span className="panel-icon purple">✦</span><div><h2>Your next steps</h2><p>A simple path to your first campaign.</p></div></div></div><div className="check-list"><div><span className="check-empty">1</span><div><b>Add your business website</b><small>Save the site you want to research.</small></div><span className="todo-tag">START HERE</span></div><div><span className="check-empty">2</span><div><b>Add verified prospects</b><small>Keep source and contact details accurate.</small></div></div><div><span className="check-empty">3</span><div><b>Review outreach drafts</b><small>Nothing is sent automatically.</small></div></div></div></section>
           </div>
 
-          {analysis && <BuyerDiscovery analysis={analysis} onPrepareProspect={prepareProspectResearch} />}
+          {analysis && <BuyerDiscovery analysis={analysis} onPrepareProspect={prepareProspectResearch} cloudToken={cloudToken} />}
 
           <section className="panel prospects-panel" id="leads"><div className="panel-title"><div><span className="panel-icon green">◎</span><div><h2>Add a researched prospect</h2><p>Enter a business or contact you have independently researched.</p></div></div><span className="step-pill">{prospects.length} / 20 FREE</span></div>
             <form className="website-form" onSubmit={addProspect}>
