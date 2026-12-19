@@ -2,7 +2,7 @@ name: LeadHunt AI CI
 
 on:
   push:
-    branches: ["main", "master"]
+    branches: ["main", "master", "work/**"]
   pull_request:
     branches: ["main", "master"]
 
