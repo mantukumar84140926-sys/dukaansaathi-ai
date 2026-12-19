@@ -15,6 +15,7 @@ export default function AgentCommandCenter({ cloudToken, website, profile, onPro
   const [error, setError] = useState("");
   const [gmailStatus, setGmailStatus] = useState<GmailStatus | null>(null);
   const [gmailBusy, setGmailBusy] = useState(false);
+  const [replySyncBusy, setReplySyncBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!cloudToken) return;
@@ -46,6 +47,24 @@ export default function AgentCommandCenter({ cloudToken, website, profile, onPro
       setError(err instanceof Error ? err.message : "Gmail authorization could not start.");
       setGmailBusy(false);
     }
+  }
+
+  async function syncGmailReplies() {
+    if (!cloudToken || !gmailStatus?.connected || replySyncBusy) return;
+    setReplySyncBusy(true); setError(""); setMessage("Checking replies in previously sent Gmail threads...");
+    try {
+      const response = await fetch("/api/gmail/sync-replies", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Gmail reply sync failed.");
+      setMessage("Checked " + data.threadsChecked + " sent threads · saved " + data.repliesSaved + " new replies · suppressed " + data.optOutsSuppressed + " opt-outs.");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gmail reply sync failed.");
+    } finally { setReplySyncBusy(false); }
   }
 
   async function runResearch() {
@@ -91,12 +110,12 @@ export default function AgentCommandCenter({ cloudToken, website, profile, onPro
     <section className="panel" id="agent-command-center">
       <div className="panel-title"><div><span className="panel-icon purple">✦</span><div><h2>AI Agent Command Center</h2><p>Live task and event records from your Neon workspace. Refreshes every 8 seconds.</p></div></div><span className="step-pill">{snapshot ? "LIVE DATABASE" : "CONNECTING"}</span></div>
       <div className="buyer-plan-intro">
-        <div><span className="analysis-kicker">RESEARCH WORKFLOW</span><b>{website || "Add your business website above first"}</b><small>LeadHut uses your website to guide global prospect research. Outbound delivery activates when Gmail send permission is connected; reply follow-up still needs inbox-sync implementation.</small></div>
+        <div><span className="analysis-kicker">RESEARCH WORKFLOW</span><b>{website || "Add your business website above first"}</b><small>LeadHut uses your website to guide global prospect research. Outbound delivery activates when Gmail send permission is connected; reply sync activates when Gmail read permission is connected.</small></div>
       </div>
       <div className="buyer-plan-note"><b>Gmail connection:</b> {gmailStatus?.connected ? "Connected as " + gmailStatus.email + ". Secure OAuth tokens are stored encrypted; approved email drafts can be sent individually." : "Not connected. Connect an authorized Gmail account to enable approved email delivery."} <button type="button" className="btn btn-small btn-outline" onClick={connectGmail} disabled={!cloudToken || gmailBusy || !!gmailStatus?.connected}>{gmailBusy ? "Connecting..." : gmailStatus?.connected ? "Gmail connected" : "Connect Gmail →"}</button></div>
       <div className="buyer-search-controls">
         <button type="button" className="btn btn-primary" onClick={runResearch} disabled={!cloudToken || !website || busy}>{busy ? "Agents are working..." : "Run live research workflow →"}</button>
-        <span className="stat-foot">Automatically checks official public contact pages. Records without source evidence remain unverified.</span>
+        <button type="button" className="btn btn-outline" onClick={syncGmailReplies} disabled={!cloudToken || !gmailStatus?.connected || replySyncBusy}>{replySyncBusy ? "Syncing replies..." : "Sync Gmail replies →"}</button><span className="stat-foot">Automatically checks official public contact pages. Records without source evidence remain unverified.</span>
       </div>
       {message && <p className="buyer-plan-note" role="status">{message}</p>}
       {error && <p className="buyer-search-error" role="alert">{error}</p>}
@@ -121,7 +140,7 @@ export default function AgentCommandCenter({ cloudToken, website, profile, onPro
       </div>
       <div className="pipeline"><div><span>Saved prospects</span><strong>{snapshot?.prospects.total ?? "—"}</strong></div><div><span>Public contact evidence</span><strong>{snapshot?.prospects.verified ?? "—"}</strong></div><div><span>Agent tasks</span><strong>{snapshot?.tasks.length ?? "—"}</strong></div><div><span>Activity events</span><strong>{snapshot?.events.length ?? "—"}</strong></div><div><span>Avg. lead score</span><strong>{snapshot?.prospects.average_lead_score ?? "—"}/100</strong></div><div><span>Avg. record completeness</span><strong>{snapshot?.prospects.average_completeness ?? "—"}%</strong></div></div>
       <div className="buyer-live-results"><b>Real activity log</b>{snapshot?.events.length ? snapshot.events.slice(0, 12).map(item => <article key={item.id}><b>{item.agent_key.replaceAll("_", " ")}</b><p>{item.message}</p><small>{item.event_type} · {formatTime(item.created_at)}</small></article>) : <p>No agent events have been recorded yet.</p>}</div>
-      <div className="buyer-plan-note">Important: this workflow does not invent contact details or mark search results verified. Emails remain drafts until you approve them and explicitly choose Send via Gmail. Reply classification and follow-up automation are not enabled yet.</div>
+      <div className="buyer-plan-note">Important: this workflow does not invent contact details or mark search results verified. Emails remain drafts until you approve them and explicitly choose Send via Gmail. Reply sync reads only threads previously sent by LeadHut, classifies replies for review, and suppresses future email to contacts who opt out. It does not send automatic replies or follow-ups.</div>
     </section>
   );
 }
