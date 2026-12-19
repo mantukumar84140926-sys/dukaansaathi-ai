@@ -8,7 +8,7 @@ Set these on the existing LeadHut AI Vercel project for Production (and Preview 
 
 - `GOOGLE_CLIENT_ID`: OAuth 2.0 Web application client ID from the Google Cloud project.
 - `GOOGLE_CLIENT_SECRET`: matching OAuth client secret.
-- `GMAIL_TOKEN_ENCRYPTION_KEY`: a base64-encoded 32-byte key used to encrypt stored access and refresh tokens.
+- `GOOGLE_TOKEN_ENCRYPTION_KEY`: a base64-encoded 32-byte key used to encrypt stored access and refresh tokens.
 
 Generate the encryption key locally with:
 
@@ -19,7 +19,8 @@ openssl rand -base64 32
 Do not commit the generated key or paste it into source code. If the key is lost, previously stored Gmail tokens cannot be decrypted and the mailbox must be connected again.
 
 Optional:
-- `APP_URL`: canonical public origin of the LeadHut AI deployment, for example `https://your-production-domain`. Set this if preview domains should not be used for OAuth redirects.
+- `GOOGLE_REDIRECT_URI`: exact production callback URL registered in Google Cloud. The current project already has this setting.
+- `APP_URL`: canonical public origin used for the post-OAuth return to the dashboard.
 
 ## Google Cloud configuration
 
