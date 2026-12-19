@@ -123,7 +123,7 @@ export async function POST(request: Request) {
         const plain = extractText(payload).trim();
         const customerMessage = (plain || String(message.snippet || "")).slice(0, 12000);
         if (!customerMessage) continue;
-        const kind = classify(customerMessage);
+        const kind = classify(newReplyText(plain || String(message.snippet || "")));
         const inserted = await sql`insert into workspace_sales_conversations (workspace_id, channel, customer_name, customer_message, reply_draft, status, gmail_message_id, gmail_thread_id, sender_email, prospect_id)
           values (${auth.workspaceId}, 'Email', ${from.slice(0,160)}, ${customerMessage}, ${replyDraft(kind)}, ${kind === "opt_out" || kind === "negative" ? "Closed" : "Needs review"}, ${message.id}, ${threadId}, ${senderEmail}, ${prospect.id}::uuid)
           on conflict (workspace_id, gmail_message_id) where gmail_message_id is not null do nothing returning id`;
