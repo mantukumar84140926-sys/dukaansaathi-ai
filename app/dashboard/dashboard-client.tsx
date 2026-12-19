@@ -22,14 +22,17 @@ type Prospect = {
   verification: "Unverified" | "Verified";
   status: "New" | "Qualified" | "Contacted" | "In conversation";
   createdAt: string;
+  leadScore: number;
+  completenessScore: number;
+  scoreBand: string;
 };
 
 const STORAGE_KEY = "buyer-hunter-prospects-v1";
 
 function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
 function websiteHost(value: string) { try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : ""; } catch { return ""; } }
-function recordCompleteness(item: Pick<Prospect, "contact" | "website" | "email" | "notes">) { return (item.website ? 25 : 0) + (item.email ? 25 : 0) + (item.contact ? 20 : 0) + (item.notes ? 30 : 0); }
-function qualificationScore(item: Pick<Prospect, "contact" | "website" | "email" | "notes" | "sourceUrl" | "verification">) { return (item.website ? 20 : 0) + (item.email ? 15 : 0) + (item.contact ? 10 : 0) + (item.notes ? 10 : 0) + (item.sourceUrl ? 25 : 0) + (item.verification === "Verified" ? 20 : 0); }
+function recordCompleteness(item: Prospect) { return Number.isFinite(item.completenessScore) ? item.completenessScore : (item.website ? 25 : 0) + (item.email ? 25 : 0) + (item.contact ? 20 : 0) + (item.notes ? 30 : 0); }
+function qualificationScore(item: Pick<Prospect, "contact" | "website" | "email" | "notes" | "sourceUrl" | "verification"> & { leadScore?: number }) { return typeof item.leadScore === "number" && Number.isFinite(item.leadScore) ? item.leadScore : (item.website ? 20 : 0) + (item.email ? 15 : 0) + (item.contact ? 10 : 0) + (item.notes ? 10 : 0) + (item.sourceUrl ? 25 : 0) + (item.verification === "Verified" ? 20 : 0); }
 function qualificationPriority(item: Prospect) { const score = qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" }); return score >= 75 ? "High" : score >= 45 ? "Medium" : "Low"; }
 function normalizeProspect(value: unknown): Prospect | null {
   if (!value || typeof value !== "object") return null;
@@ -47,6 +50,9 @@ function normalizeProspect(value: unknown): Prospect | null {
     verification: item.verification === "Verified" ? "Verified" : "Unverified",
     status: allowedStatuses.includes(item.status as Prospect["status"]) ? item.status as Prospect["status"] : "New",
     createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+    leadScore: typeof item.leadScore === "number" ? item.leadScore : 0,
+    completenessScore: typeof item.completenessScore === "number" ? item.completenessScore : 0,
+    scoreBand: typeof item.scoreBand === "string" ? item.scoreBand : "cold",
   };
 }
 
