@@ -91,7 +91,7 @@ export default function DashboardClient() {
         const saved = window.localStorage.getItem(STORAGE_KEY);
         if (saved) {
           const parsed: unknown = JSON.parse(saved);
-          if (Array.isArray(parsed)) localProspects = parsed.map(normalizeProspect).filter((item): item is Prospect => item !== null).slice(0, 20);
+          if (Array.isArray(parsed)) localProspects = parsed.map(normalizeProspect).filter((item): item is Prospect => item !== null).slice(0, 500);
         }
       } catch {
         setNotice("Saved prospect data could not be read. You can still add prospects in this session.");
@@ -342,7 +342,7 @@ export default function DashboardClient() {
         <a className="side-link" href="#leads"><span>◎</span> Prospects <small>{prospects.length}</small></a>
         <a className="side-link" href="#approvals"><span>✉</span> Approvals <small>{drafts.length}</small></a>
         <a className="side-link" href="#website"><span>⌘</span> Business profile</a>
-        <div className="sidebar-bottom"><div className="free-card"><span className="free-spark">✳</span><b>Free demo</b><p>{cloudStatus}.</p><div className="usage-row"><span>Prospects</span><b>{prospects.length} / 20</b></div><div className="usage-track"><i style={{ width: Math.min(prospects.length / 20 * 100, 100) + "%" }} /></div><div className="usage-row"><span>Saved drafts</span><b>Managed below</b></div><div className="usage-track"><i style={{ width: "0%" }} /></div><Link href="/#pricing">Compare plans →</Link></div><div className="user-mini"><div className="user-avatar">U</div><div><b>Your workspace</b><small>Cloud workspace</small></div><span>•••</span></div></div>
+        <div className="sidebar-bottom"><div className="free-card"><span className="free-spark">✳</span><b>Workspace usage</b><p>{cloudStatus}.</p><div className="usage-row"><span>Prospects</span><b>{prospects.length} saved</b></div><div className="usage-row"><span>Saved drafts</span><b>Managed below</b></div><Link href="/#pricing">Compare plans →</Link></div><div className="user-mini"><div className="user-avatar">U</div><div><b>Your workspace</b><small>Cloud workspace</small></div><span>•••</span></div></div>
       </aside>
 
       <section className="dashboard-main">
@@ -351,7 +351,7 @@ export default function DashboardClient() {
           <div className="welcome-row"><div><div className="eyebrow">YOUR NEXT CUSTOMER STARTS WITH RESEARCH</div><h1>Good to have you here.</h1><p>Build a focused pipeline, one thoughtful conversation at a time.</p></div><span className="welcome-mark">✳</span></div>
           <div className="notice-bar"><span>ⓘ</span>{notice}</div>
           <AgentCommandCenter cloudToken={cloudToken} website={analysis?.url || ""} />
-          <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added prospects in your workspace</div></div><div className="stat-card"><span>AI message drafts</span><strong>—</strong><div className="stat-foot">Template-based drafts are managed in the draft workspace</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample queue items · none preloaded</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
+          <div className="stat-grid"><div className="stat-card"><span>Prospects in workspace</span><strong>{prospects.length}</strong><div className="stat-foot">Saved and discovered business records</div></div><div className="stat-card"><span>AI message drafts</span><strong>—</strong><div className="stat-foot">Template-based drafts are managed in the draft workspace</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Saved drafts are managed in the outreach workspace</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Outbound delivery is not connected</div></div></div>
 
           <div className="dash-grid">
             <section className="panel website-panel" id="website"><div className="panel-title"><div><span className="panel-icon">⌘</span><div><h2>Business website</h2><p>Save the website you want to research.</p></div></div><span className="step-pill">STEP 01</span></div><form className="website-form" onSubmit={analyze}><label htmlFor="business-url">Business website URL</label><div className="url-input"><span>↗</span><input id="business-url" type="url" placeholder="https://yourbusiness.com" value={url} onChange={(e) => { setUrl(e.target.value); setAnalysis(null); setSubmitted(false); }} required /><button type="submit" disabled={analyzing}>{analyzing ? "Analyzing..." : "Analyze website →"}</button></div><small>Fetches the public homepage and extracts its title, description, headings and topic keywords. No login-protected pages are accessed.</small>
@@ -370,7 +370,7 @@ export default function DashboardClient() {
 
           {analysis && <BuyerDiscovery analysis={analysis} onPrepareProspect={prepareProspectResearch} cloudToken={cloudToken} />}
 
-          <section className="panel prospects-panel" id="leads"><div className="panel-title"><div><span className="panel-icon green">◎</span><div><h2>Add a researched prospect</h2><p>Enter a business or contact you have independently researched.</p></div></div><span className="step-pill">{prospects.length} / 20 FREE</span></div>
+          <section className="panel prospects-panel" id="leads"><div className="panel-title"><div><span className="panel-icon green">◎</span><div><h2>Add a researched prospect</h2><p>Enter a business or contact you have independently researched.</p></div></div><span className="step-pill">{prospects.length} SAVED</span></div>
             <form className="website-form" onSubmit={addProspect}>
               <label htmlFor="prospect-company">Company / business name *</label><div className="url-input"><input id="prospect-company" type="text" placeholder="Example: Acme Retail" value={company} onChange={(e) => setCompany(e.target.value)} required maxLength={100} /></div>
               <div className="prospect-form-grid">
@@ -382,9 +382,9 @@ export default function DashboardClient() {
               </div>
               <label className="verification-check"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} /> I checked the company and evidence at the source URL above.</label>
               <small>Only mark verified after checking the company website and source yourself. A score is a checklist aid, not proof of buying intent.</small>
-              <button className="btn btn-primary" type="submit" disabled={prospects.length >= 20 && !editingProspectId}>{editingProspectId ? "Save prospect changes →" : "Add prospect to pipeline →"}</button>
+              <button className="btn btn-primary" type="submit" >{editingProspectId ? "Save prospect changes →" : "Add prospect to pipeline →"}</button>
               {editingProspectId && <button className="btn btn-small btn-outline" type="button" onClick={cancelProspectEdit}>Cancel editing</button>}
-              {prospects.length >= 20 && !editingProspectId && <small>You have reached the 20-prospect demo limit.</small>}
+              
             </form>
             <div className="prospect-filter-row" aria-label="Filter prospects">
               <label htmlFor="prospect-search">Search</label>
@@ -406,7 +406,7 @@ export default function DashboardClient() {
           <section className="panel approvals-panel" id="approvals"><div className="panel-title approval-title"><div><span className="panel-icon amber">✉</span><div><h2>Message approval queue</h2><p>Saved outreach drafts are managed in the workspace above.</p></div></div><span className="count-pill">No connected send queue</span></div><div className="empty-queue"><b>No connected message queue.</b><p>Saved drafts sync to your token-protected Neon workspace when cloud sync is connected. Nothing is sent automatically.</p></div><div className="approval-safety">Approval-first safeguard: outbound email and messaging integrations are not connected.</div></section>
 
           <section className="panel pipeline-panel"><div className="panel-title"><div><span className="panel-icon green">▤</span><div><h2>Pipeline overview</h2><p>Move prospects forward as you verify and contact them.</p></div></div></div><div className="pipeline"><div><span>New</span><strong>{counts.New}</strong></div><div><span>Qualified</span><strong>{counts.Qualified}</strong></div><div><span>Contacted</span><strong>{counts.Contacted}</strong></div><div><span>In conversation</span><strong>{counts["In conversation"]}</strong></div></div></section>
-          <footer className="dash-footer">LeadHunt AI · Workspace demo. <Link href="/">Back to website ↗</Link></footer>
+          <footer className="dash-footer">LeadHunt AI · Your workspace. <Link href="/">Back to website ↗</Link></footer>
         </div>
       </section>
     </main>
