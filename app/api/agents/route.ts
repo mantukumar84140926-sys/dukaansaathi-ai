@@ -9,6 +9,73 @@ export const dynamic = "force-dynamic";
 function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
 function normalizedWebsite(value: string) { try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\./, "") : ""; } catch { return ""; } }
 
+type PublicContactEvidence = {
+  email: string; phone: string; emailSourceUrl: string; contactSourceUrl: string;
+  status: "enriched" | "no_public_contact" | "partial";
+  sources: Array<{ url: string; emailFound: boolean; phoneFound: boolean }>;
+};
+function sameCompanyHost(candidateUrl: string, sourceHost: string) {
+  try { const host = new URL(candidateUrl).hostname.toLowerCase().replace(/^www\./, ""); return host === sourceHost || host.endsWith("." + sourceHost); } catch { return false; }
+}
+function findPublicEmail(content: string) {
+  const matches = content.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [];
+  return matches.map(value => value.replace(/[.,;:!?)]+$/, "").toLowerCase()).find(value => !/^(noreply|no-reply|donotreply|example|test)@/.test(value) && !/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(value)) || "";
+}
+function findPublicPhone(content: string) {
+  const matches = content.match(/(?:\+?\d[\d\s().-]{7,}\d)/g) || [];
+  for (const match of matches) { const digits = match.replace(/\D/g, ""); if (digits.length >= 8 && digits.length <= 15 && !/^0{8,}$/.test(digits)) return match.trim().replace(/\s+/g, " ").slice(0, 40); }
+  return "";
+}
+async function enrichPublicContacts(candidates: Array<{ company: string; website: string; sourceUrl: string; notes: string; searchScore: number }>, apiKey: string) {
+  const contactPages = await Promise.all(candidates.slice(0, 10).map(async candidate => {
+    const host = normalizedWebsite(candidate.website), homepage = candidate.website;
+    try {
+      const response = await fetch("https://api.tavily.com/search", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({ api_key: apiKey, query: "site:" + host + " (contact OR about OR sales OR support) public business email phone", search_depth: "basic", max_results: 4, include_answer: false, include_raw_content: false })
+      });
+      if (!response.ok) return { host, urls: [homepage] };
+      const data = await response.json() as { results?: Array<{ url?: unknown }> };
+      const relevant = (data.results || []).flatMap(item => {
+        if (typeof item.url !== "string" || !sameCompanyHost(item.url, host)) return [];
+        try { const url = new URL(item.url); return ["http:", "https:"].includes(url.protocol) ? [url.toString()] : []; } catch { return []; }
+      });
+      const preferred = relevant.filter(url => /contact|about|sales|support|team|company/i.test(new URL(url).pathname));
+      return { host, urls: Array.from(new Set([homepage, ...preferred.slice(0, 1)])).slice(0, 2) };
+    } catch { return { host, urls: [homepage] }; }
+  }));
+  const urls = Array.from(new Set(contactPages.flatMap(item => item.urls))).slice(0, 20);
+  const extracted = new Map<string, string>();
+  if (urls.length) {
+    try {
+      const response = await fetch("https://api.tavily.com/extract", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
+        signal: AbortSignal.timeout(30000),
+        body: JSON.stringify({ urls, extract_depth: "basic", format: "text", timeout: 25, include_images: false })
+      });
+      if (response.ok) {
+        const data = await response.json() as { results?: Array<{ url?: unknown; raw_content?: unknown }> };
+        for (const item of data.results || []) if (typeof item.url === "string" && typeof item.raw_content === "string") extracted.set(item.url, item.raw_content);
+      }
+    } catch { /* Contacts remain unverified if extraction fails. */ }
+  }
+  const output = new Map<string, PublicContactEvidence>();
+  for (const item of contactPages) {
+    const pages = item.urls.flatMap(url => { const content = extracted.get(url); return content ? [{ url, content }] : []; });
+    let email = "", phone = "", emailSourceUrl = "", contactSourceUrl = "";
+    const sources: PublicContactEvidence["sources"] = [];
+    for (const page of pages) {
+      const pageEmail = findPublicEmail(page.content), pagePhone = findPublicPhone(page.content);
+      sources.push({ url: page.url, emailFound: Boolean(pageEmail), phoneFound: Boolean(pagePhone) });
+      if (!email && pageEmail) { email = pageEmail; emailSourceUrl = page.url; }
+      if (!phone && pagePhone) { phone = pagePhone; contactSourceUrl = page.url; }
+    }
+    const status = email || phone ? "enriched" : pages.length ? "no_public_contact" : "partial";
+    output.set(item.host, { email, phone, emailSourceUrl, contactSourceUrl, status, sources });
+  }
+  return { output, attempted: contactPages.length, extractedPages: extracted.size };
+}
+
 const agents = [
   { key: "lead_finder", name: "Lead Finder" },
   { key: "lead_enrichment", name: "Lead Enrichment" },
@@ -119,16 +186,26 @@ export async function POST(request: Request) {
         return [{ company: title, website: u.origin, sourceUrl: u.toString(), notes: typeof item.content === "string" ? item.content.slice(0, 450) : "", searchScore: typeof item.score === "number" ? item.score : 0 }];
       } catch { return []; }
     });
-    await finishTask(sql, auth.workspaceId, workflowId, enrichTask, "lead_enrichment", { candidates: candidates.length, note: "Public search snippets and source URLs only; contacts are not inferred and records remain unverified." }, `Enrichment prepared ${candidates.length} candidates from public snippets; none were marked verified.`);
+    const enrichment = await enrichPublicContacts(candidates, apiKey);
+    const contactEvidence = enrichment.output;
+    const enrichedCount = Array.from(contactEvidence.values()).filter(item => item.status === "enriched").length;
+    const emailCount = Array.from(contactEvidence.values()).filter(item => Boolean(item.email)).length;
+    const phoneCount = Array.from(contactEvidence.values()).filter(item => Boolean(item.phone)).length;
+    await finishTask(sql, auth.workspaceId, workflowId, enrichTask, "lead_enrichment",
+      { candidates: candidates.length, companiesChecked: enrichment.attempted, pagesExtracted: enrichment.extractedPages, publicEmailsFound: emailCount, publicPhonesFound: phoneCount, contactsWithEvidence: enrichedCount, note: "Only contact details extracted from the company's own website are recorded as publicly evidenced. No guessed emails or inferred people." },
+      "Checked public company pages for " + enrichment.attempted + " companies; found " + emailCount + " public emails and " + phoneCount + " public phone numbers. Other records remain unverified.");
     completed++;
 
     const scoreTask = await beginTask(sql, auth.workspaceId, workflowId, "lead_scoring", { candidates: candidates.length });
     taskIds.lead_scoring = scoreTask;
     const scored = candidates.map(item => {
-      const score = Math.max(0, Math.min(100, Math.round(item.searchScore * 60 + (item.website ? 20 : 0) + (item.notes ? 20 : 0))));
-      const completeness = (item.website ? 25 : 0) + (item.notes ? 30 : 0);
+      const evidence = contactEvidence.get(normalizedWebsite(item.website));
+      const email = evidence?.email || "", phone = evidence?.phone || "";
+      const verified = evidence?.status === "enriched";
+      const score = Math.max(0, Math.min(100, Math.round(item.searchScore * 45 + (item.website ? 15 : 0) + (item.notes ? 10 : 0) + (email ? 20 : 0) + (phone ? 5 : 0) + (verified ? 5 : 0))));
+      const completeness = (item.website ? 25 : 0) + (email ? 25 : 0) + (phone ? 15 : 0) + (item.sourceUrl ? 20 : 0) + (item.notes ? 15 : 0);
       const scoreBand = score >= 70 ? "hot" : score >= 40 ? "warm" : "cold";
-      return { ...item, company: item.company.slice(0, 100), score, completeness, scoreBand };
+      return { ...item, email, phone, evidence, verified, score, completeness, scoreBand };
     }).sort((a,b)=>b.score-a.score);
     const savedRows: Array<{ id: string; company: string; website: string; source_url: string; notes: string; score: number; completeness: number; scoreBand: string }> = [];
     for (const item of scored) {
@@ -138,7 +215,12 @@ export async function POST(request: Request) {
         await event(sql, auth.workspaceId, workflowId, scoreTask, "lead_scoring", "duplicate_skipped", `Skipped possible duplicate: ${item.company}.`, { existingProspectId: duplicate.id, company: item.company, website: item.website });
         continue;
       }
-      const inserted = await sql`insert into prospects (workspace_id, company, website, notes, source_url, verification, status, lead_score, completeness_score, score_band) values (${auth.workspaceId}, ${item.company}, ${item.website}, ${item.notes || "Found through public web research."}, ${item.sourceUrl}, 'unverified', 'new', ${item.score}, ${item.completeness}, ${item.scoreBand}) returning id, company, website, source_url, notes`;
+      const evidence = item.evidence;
+      const evidenceJson = JSON.stringify({ sources: evidence?.sources || [], checkedAt: new Date().toISOString(), method: "Tavily public website extraction", publicContactEvidence: Boolean(item.verified) });
+      const verification = item.verified ? "verified" : "unverified";
+      const enrichmentStatus = evidence?.status || "partial";
+      const notes = [item.notes || "Found through public web research.", item.email ? "Public email listed on company website: " + item.email : "", item.phone ? "Public phone listed on company website: " + item.phone : ""].filter(Boolean).join("\n").slice(0, 1800);
+      const inserted = await sql`insert into prospects (workspace_id, company, website, email, phone, notes, source_url, email_source_url, contact_source_url, enrichment_status, enrichment_evidence, enriched_at, verification, status, lead_score, completeness_score, score_band) values (${auth.workspaceId}, ${item.company}, ${item.website}, ${item.email}, ${item.phone}, ${notes}, ${item.sourceUrl}, ${evidence?.emailSourceUrl || ""}, ${evidence?.contactSourceUrl || ""}, ${enrichmentStatus}, ${evidenceJson}::jsonb, now(), ${verification}, 'new', ${item.score}, ${item.completeness}, ${item.scoreBand}) returning id, company, website, email, phone, notes, source_url, email_source_url, contact_source_url, enrichment_status, verification`;
       savedRows.push({ ...(inserted[0] as { id: string; company: string; website: string; source_url: string; notes: string }), score: item.score, completeness: item.completeness, scoreBand: item.scoreBand });
     }
     saved = savedRows.length;
