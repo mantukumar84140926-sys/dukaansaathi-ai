@@ -147,3 +147,12 @@
 
 .sales-agent-sync{margin:0;color:var(--cyan);font-size:11px;line-height:1.5}
 .sales-agent-form button:disabled{opacity:.65;cursor:wait}
+
+/* Approval-first customer reply assistant */
+.sales-agent-reply{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.sales-agent-reply h3{margin:0 0 5px;color:var(--text);font-size:14px}
+.sales-agent-reply>p,.sales-agent-draft>p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}
+.sales-agent-draft{display:grid;gap:10px;margin-top:14px}
+.sales-agent-draft label{display:grid;gap:7px;color:var(--muted);font-size:11px;font-weight:650}
+.sales-agent-draft textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:#111b2a;color:var(--text);font:inherit;font-size:12px;line-height:1.6}
+.sales-agent-error{margin:10px 0 0;color:#fca5a5;font-size:12px}
