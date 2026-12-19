@@ -27,7 +27,8 @@ type SavedDraft = {
   channel: string;
   subject: string;
   message: string;
-  status: "Needs review" | "Approved";
+  status: "Needs review" | "Approved" | "Sent";
+  sentAt?: string | null;
   createdAt: string;
 };
 
@@ -59,6 +60,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
   const [notice, setNotice] = useState("Choose a researched prospect to prepare a draft.");
   const [storageReady, setStorageReady] = useState(false);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [sendingDraftId, setSendingDraftId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -142,7 +144,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       return;
     }
     if (!editingDraftId && saved.length >= 10) {
-      setNotice("You have reached the 10 saved-draft limit for this free demo.");
+      setNotice("You have reached the 10 saved-draft limit for this workspace.");
       return;
     }
     if (editingDraftId) {
@@ -261,7 +263,38 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       }
     }
     setSaved((items) => items.map((item) => item.id === id ? { ...item, status: "Approved" } : item));
-    setNotice("Marked approved for your records only. No channel is connected and nothing was sent.");
+    setNotice("Draft approved. It can be sent manually after Gmail is connected; nothing was sent yet.");
+  }
+
+  async function sendApprovedDraft(draft: SavedDraft) {
+    if (!cloudToken) {
+      setNotice("Connect your secure cloud workspace before sending.");
+      return;
+    }
+    if (draft.status !== "Approved" || draft.channel !== "Email") {
+      setNotice("Only approved email drafts can be sent through Gmail.");
+      return;
+    }
+    const confirmed = window.confirm("Send this approved email to the prospect now using your connected Gmail account? This action sends a real email.");
+    if (!confirmed) return;
+    setSendingDraftId(draft.id);
+    setNotice("Sending approved email through Gmail...");
+    try {
+      const response = await fetch("/api/gmail/send", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ draftId: draft.id }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) throw new Error(payload.error || "Gmail could not confirm delivery.");
+      const sentAt = new Date().toISOString();
+      setSaved((items) => items.map((item) => item.id === draft.id ? { ...item, status: "Sent", sentAt } : item));
+      setNotice("Gmail confirmed the email was sent. Delivery status is saved in your workspace.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Email delivery failed. The draft remains available for review.");
+    } finally {
+      setSendingDraftId(null);
+    }
   }
 
   async function copyMessage(text: string) {
@@ -277,7 +310,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
     <section className="panel outreach-builder-panel" id="draft-builder">
       <div className="panel-title">
         <div><span className="panel-icon amber">✉</span><div><h2>Personalized outreach drafts</h2><p>Prepare editable messages for a prospect you have researched.</p></div></div>
-        <span className="step-pill">{saved.length} / 10 FREE</span>
+        <span className="step-pill">{saved.length} / 10 SAVED</span>
       </div>
       <div className="outreach-form-grid">
         <label>Researched prospect
@@ -308,10 +341,10 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
           <div className="saved-outreach-head"><b>{draft.company}</b><span>{draft.channel}</span><span className={draft.status === "Approved" ? "draft-status approved" : "draft-status"}>{draft.status}</span></div>
           {draft.subject && <b className="saved-outreach-subject">{draft.subject}</b>}
           <p>{draft.message}</p>
-          <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.status !== "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
+          <div className="outreach-actions">{draft.status !== "Sent" && <button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.status === "Needs review" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}{draft.status === "Approved" && draft.channel === "Email" && <button type="button" className="btn btn-small btn-primary" onClick={() => sendApprovedDraft(draft)} disabled={!!sendingDraftId}>{sendingDraftId === draft.id ? "Sending..." : "Send via Gmail"}</button>}{draft.status !== "Sent" && <button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button>}</div>{draft.status === "Sent" && <small>Sent via Gmail {draft.sentAt ? "· " + new Date(draft.sentAt).toLocaleString() : ""}</small>}
         </article>)}
       </div>}
-      <div className="approval-safety">Storage: drafts sync to your token-protected Neon workspace when cloud sync is connected; a browser copy is also retained. “Mark approved” is a record-keeping step, not a send action. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
+      <div className="approval-safety">Storage: drafts sync to your token-protected Neon workspace when cloud sync is connected; a browser copy is also retained. “Mark approved” does not send anything. Only the separate Send via Gmail action sends an approved email after a confirmation prompt. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
     </section>
   );
 }
