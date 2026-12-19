@@ -7,12 +7,11 @@ export default function GmailConnection({ cloudToken }: { cloudToken: string }) 
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Gmail is not connected.");
-  const headers = { Authorization: "Bearer " + cloudToken };
 
   useEffect(() => {
     if (!cloudToken) return;
     let active = true;
-    fetch("/api/gmail/status", { headers }).then(async (response) => {
+    fetch("/api/gmail/status", { headers: { Authorization: "Bearer " + cloudToken } }).then(async (response) => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not check Gmail.");
       if (active) {
@@ -28,7 +27,7 @@ export default function GmailConnection({ cloudToken }: { cloudToken: string }) 
     setBusy(true);
     setMessage("Starting secure Google authorization...");
     try {
-      const response = await fetch("/api/gmail/connect", { method: "POST", headers });
+      const response = await fetch("/api/gmail/connect", { method: "POST", headers: { Authorization: "Bearer " + cloudToken } });
       const data = await response.json();
       if (!response.ok || typeof data.url !== "string") throw new Error(data.error || "Could not start Gmail connection.");
       window.location.assign(data.url);
@@ -41,7 +40,7 @@ export default function GmailConnection({ cloudToken }: { cloudToken: string }) 
     if (!window.confirm("Disconnect Gmail from this LeadHunt workspace?")) return;
     setBusy(true);
     try {
-      const response = await fetch("/api/gmail/disconnect", { method: "POST", headers });
+      const response = await fetch("/api/gmail/disconnect", { method: "POST", headers: { Authorization: "Bearer " + cloudToken } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not disconnect Gmail.");
       setConnected(false); setEmail(""); setMessage("Gmail disconnected. Existing drafts in your Gmail account are not deleted.");
