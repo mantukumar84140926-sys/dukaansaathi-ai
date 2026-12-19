@@ -69,7 +69,9 @@ export async function POST(request: Request) {
     url.searchParams.set("prompt", "consent");
     url.searchParams.set("include_granted_scopes", "true");
     url.searchParams.set("state", state);
-    return NextResponse.json({ ok: true, authorizationUrl: url.toString() });
+    const response = NextResponse.json({ ok: true, authorizationUrl: url.toString() });
+    response.cookies.set("leadhut_gmail_oauth_state", state, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/gmail/callback", maxAge: 600 });
+    return response;
   } catch {
     return NextResponse.json({ error: "Could not start Google authorization." }, { status: 503 });
   }
