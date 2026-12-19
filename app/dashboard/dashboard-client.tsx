@@ -53,6 +53,8 @@ export default function DashboardClient() {
   const [drafts] = useState<{ id: number; company: string; type: string; text: string; initials: string; color: string }[]>([]);
   const [prospects, setProspects] = useState<Prospect[]>([]);
   const [storageReady, setStorageReady] = useState(false);
+  const [cloudToken, setCloudToken] = useState("");
+  const [cloudStatus, setCloudStatus] = useState("Connecting secure cloud workspace...");
   const [notice, setNotice] = useState("Demo workspace · Add prospects you have personally verified.");
   const [url, setUrl] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -72,26 +74,68 @@ export default function DashboardClient() {
   const [editingProspectId, setEditingProspectId] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const savedAnalysis = window.localStorage.getItem("buyer-hunter-website-analysis-v1");
-      if (savedAnalysis) {
-        const parsedAnalysis: unknown = JSON.parse(savedAnalysis);
-        if (parsedAnalysis && typeof parsedAnalysis === "object" && "url" in parsedAnalysis) {
-          setAnalysis(parsedAnalysis as WebsiteAnalysis);
-          setUrl((parsedAnalysis as WebsiteAnalysis).url);
-          setSubmitted(true);
+    let active = true;
+    async function initializeWorkspace() {
+      let localProspects: Prospect[] = [];
+      try {
+        const savedAnalysis = window.localStorage.getItem("buyer-hunter-website-analysis-v1");
+        if (savedAnalysis) {
+          const parsedAnalysis: unknown = JSON.parse(savedAnalysis);
+          if (parsedAnalysis && typeof parsedAnalysis === "object" && "url" in parsedAnalysis) {
+            setAnalysis(parsedAnalysis as WebsiteAnalysis);
+            setUrl((parsedAnalysis as WebsiteAnalysis).url);
+            setSubmitted(true);
+          }
         }
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) localProspects = parsed.map(normalizeProspect).filter((item): item is Prospect => item !== null).slice(0, 20);
+        }
+      } catch {
+        setNotice("Saved prospect data could not be read. You can still add prospects in this session.");
       }
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) setProspects(parsed.map(normalizeProspect).filter((item): item is Prospect => item !== null).slice(0, 20));
+      try {
+        let token = window.localStorage.getItem("leadhunt-workspace-token-v1") || "";
+        if (!token) {
+          const created = await fetch("/api/workspace", { method: "POST" });
+          const createdData = await created.json();
+          if (!created.ok || typeof createdData.token !== "string") throw new Error("Cloud workspace setup is not available yet.");
+          token = createdData.token;
+          window.localStorage.setItem("leadhunt-workspace-token-v1", token);
+        }
+        const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+        const loaded = await fetch("/api/prospects", { headers });
+        const loadedData = await loaded.json();
+        if (!loaded.ok || !Array.isArray(loadedData.prospects)) throw new Error(loadedData.error || "Could not load cloud prospects.");
+        let remote = loadedData.prospects as Prospect[];
+        if (remote.length === 0 && localProspects.length > 0) {
+          for (const item of localProspects) {
+            const savedRemote = await fetch("/api/prospects", { method: "POST", headers, body: JSON.stringify(item) });
+            const savedData = await savedRemote.json();
+            if (!savedRemote.ok) throw new Error(savedData.error || "Could not migrate a saved prospect.");
+          }
+          const refreshed = await fetch("/api/prospects", { headers });
+          const refreshedData = await refreshed.json();
+          if (!refreshed.ok || !Array.isArray(refreshedData.prospects)) throw new Error("Could not confirm migrated prospects.");
+          remote = refreshedData.prospects as Prospect[];
+        }
+        if (!active) return;
+        setCloudToken(token);
+        setProspects(remote);
+        setCloudStatus("Cloud workspace connected · prospects sync across sessions");
+        setNotice("Your secure LeadHunt cloud workspace is ready.");
+      } catch (error) {
+        if (!active) return;
+        setCloudStatus("Local browser mode · cloud connection needs deployment");
+        setNotice(error instanceof Error ? error.message : "Cloud workspace is not available yet. Your browser data remains available.");
+        setProspects(localProspects);
+      } finally {
+        if (active) setStorageReady(true);
       }
-    } catch {
-      setNotice("Saved prospect data could not be read. You can still add prospects in this session.");
-    } finally {
-      setStorageReady(true);
     }
+    void initializeWorkspace();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -137,7 +181,7 @@ export default function DashboardClient() {
     }
   }
 
-  function addProspect(event: React.FormEvent<HTMLFormElement>) {
+  async function addProspect(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!company.trim()) return;
     const companyKey = normalizedCompany(company);
@@ -158,7 +202,21 @@ export default function DashboardClient() {
       status: existing?.status || "New",
       createdAt: existing?.createdAt || new Date().toISOString(),
     };
-    setProspects((items) => existing ? items.map((item) => item.id === existing.id ? next : item) : [next, ...items]);
+    if (cloudToken) {
+      try {
+        const response = await fetch("/api/prospects", { method: existing ? "PATCH" : "POST", headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" }, body: JSON.stringify(next) });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Cloud save failed.");
+        const savedProspect = payload.prospect as Prospect;
+        setProspects((items) => existing ? items.map((item) => item.id === existing.id ? savedProspect : item) : [savedProspect, ...items]);
+        setCloudStatus("Cloud workspace connected · changes saved");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Cloud save failed. Your browser copy is retained.");
+        return;
+      }
+    } else {
+      setProspects((items) => existing ? items.map((item) => item.id === existing.id ? next : item) : [next, ...items]);
+    }
     setEditingProspectId(null);
     setCompany("");
     setContact("");
@@ -170,8 +228,20 @@ export default function DashboardClient() {
     setNotice((existing ? "Prospect updated" : "Prospect added") + " in your local pipeline as " + next.verification + ". Verify contact details and follow applicable consent rules.");
   }
 
-  function updateStatus(id: string, status: Prospect["status"]) {
-    setProspects((items) => items.map((item) => item.id === id ? { ...item, status } : item));
+  async function updateStatus(id: string, status: Prospect["status"]) {
+    const item = prospects.find((prospect) => prospect.id === id);
+    if (!item) return;
+    const updated = { ...item, status };
+    if (cloudToken) {
+      try {
+        const response = await fetch("/api/prospects", { method: "PATCH", headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" }, body: JSON.stringify(updated) });
+        if (!response.ok) throw new Error("Cloud status update failed.");
+      } catch {
+        setNotice("Could not sync the status change. Please try again.");
+        return;
+      }
+    }
+    setProspects((items) => items.map((prospect) => prospect.id === id ? updated : prospect));
   }
 
   function exportProspects() {
@@ -231,10 +301,19 @@ export default function DashboardClient() {
     setNotice("Prospect editing cancelled.");
   }
 
-  function deleteProspect(id: string) {
+  async function deleteProspect(id: string) {
+    if (cloudToken) {
+      try {
+        const response = await fetch("/api/prospects", { method: "DELETE", headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+        if (!response.ok) throw new Error("Cloud delete failed.");
+      } catch {
+        setNotice("Could not delete the cloud record. Please try again.");
+        return;
+      }
+    }
     if (editingProspectId === id) cancelProspectEdit();
     setProspects((items) => items.filter((item) => item.id !== id));
-    setNotice("Prospect removed from this browser's local pipeline.");
+    setNotice("Prospect removed from your workspace.");
   }
 
   const visibleProspects = prospects
@@ -262,15 +341,15 @@ export default function DashboardClient() {
         <a className="side-link" href="#leads"><span>◎</span> Prospects <small>{prospects.length}</small></a>
         <a className="side-link" href="#approvals"><span>✉</span> Approvals <small>{drafts.length}</small></a>
         <a className="side-link" href="#website"><span>⌘</span> Business profile</a>
-        <div className="sidebar-bottom"><div className="free-card"><span className="free-spark">✳</span><b>Free demo</b><p>Your local demo workspace is active.</p><div className="usage-row"><span>Prospects</span><b>{prospects.length} / 20</b></div><div className="usage-track"><i style={{ width: Math.min(prospects.length / 20 * 100, 100) + "%" }} /></div><div className="usage-row"><span>Saved drafts</span><b>Managed below</b></div><div className="usage-track"><i style={{ width: "0%" }} /></div><Link href="/#pricing">Compare plans →</Link></div><div className="user-mini"><div className="user-avatar">U</div><div><b>Your workspace</b><small>Local browser demo</small></div><span>•••</span></div></div>
+        <div className="sidebar-bottom"><div className="free-card"><span className="free-spark">✳</span><b>Free demo</b><p>{cloudStatus}.</p><div className="usage-row"><span>Prospects</span><b>{prospects.length} / 20</b></div><div className="usage-track"><i style={{ width: Math.min(prospects.length / 20 * 100, 100) + "%" }} /></div><div className="usage-row"><span>Saved drafts</span><b>Managed below</b></div><div className="usage-track"><i style={{ width: "0%" }} /></div><Link href="/#pricing">Compare plans →</Link></div><div className="user-mini"><div className="user-avatar">U</div><div><b>Your workspace</b><small>Cloud workspace</small></div><span>•••</span></div></div>
       </aside>
 
       <section className="dashboard-main">
-        <header className="dash-topbar"><div><span className="crumb">Workspace</span><span className="crumb-sep">/</span><b>Overview</b></div><div className="top-actions"><span className="status-chip"><i /> Local demo</span><button type="button" className="help-button" onClick={() => setNotice("This demo stores prospect records only in this browser. It does not sync across devices.")}>? Help</button></div></header>
+        <header className="dash-topbar"><div><span className="crumb">Workspace</span><span className="crumb-sep">/</span><b>Overview</b></div><div className="top-actions"><span className="status-chip"><i /> {cloudStatus}</span><button type="button" className="help-button" onClick={() => setNotice("Prospect records are stored in your private cloud workspace when connected.")}>? Help</button></div></header>
         <div className="dash-content">
           <div className="welcome-row"><div><div className="eyebrow">YOUR NEXT CUSTOMER STARTS WITH RESEARCH</div><h1>Good to have you here.</h1><p>Build a focused pipeline, one thoughtful conversation at a time.</p></div><span className="welcome-mark">✳</span></div>
           <div className="notice-bar"><span>ⓘ</span>{notice}</div>
-          <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added prospects in this browser</div></div><div className="stat-card"><span>AI message drafts</span><strong>—</strong><div className="stat-foot">Template-based drafts are managed in the draft workspace</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample queue items · none preloaded</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
+          <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added prospects in your workspace</div></div><div className="stat-card"><span>AI message drafts</span><strong>—</strong><div className="stat-foot">Template-based drafts are managed in the draft workspace</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample queue items · none preloaded</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
 
           <div className="dash-grid">
             <section className="panel website-panel" id="website"><div className="panel-title"><div><span className="panel-icon">⌘</span><div><h2>Business website</h2><p>Save the website you want to research.</p></div></div><span className="step-pill">STEP 01</span></div><form className="website-form" onSubmit={analyze}><label htmlFor="business-url">Business website URL</label><div className="url-input"><span>↗</span><input id="business-url" type="url" placeholder="https://yourbusiness.com" value={url} onChange={(e) => { setUrl(e.target.value); setAnalysis(null); setSubmitted(false); }} required /><button type="submit" disabled={analyzing}>{analyzing ? "Analyzing..." : "Analyze website →"}</button></div><small>Fetches the public homepage and extracts its title, description, headings and topic keywords. No login-protected pages are accessed.</small>
