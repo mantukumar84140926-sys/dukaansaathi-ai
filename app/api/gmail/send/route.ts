@@ -64,6 +64,7 @@ export async function POST(request: Request) {
   let draftId = "";
   let claimed = false;
   let gmailAccepted = false;
+  let deliveryAttempted = false;
   const sql = getSql();
   try {
     const body = await request.json() as { draftId?: unknown };
@@ -94,7 +95,8 @@ export async function POST(request: Request) {
       if (row.status === "sent" || row.status === "sending") return NextResponse.json({ error: "This draft is already sent or currently being sent." }, { status: 409 });
       if (row.status !== "approved") return NextResponse.json({ error: "Approve this draft before sending." }, { status: 409 });
       if (row.channel !== "email") return NextResponse.json({ error: "Only email drafts can be sent through Gmail." }, { status: 400 });
-      if (!row.email) return NextResponse.json({ error: "This prospect has no valid email address." }, { status: 400 });
+      if (!row.email) return NextResponse.json({ error: "This prospect has no email address." }, { status: 400 });
+      if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$/i.test(row.email)) return NextResponse.json({ error: "This prospect has an invalid email address." }, { status: 400 });
       return NextResponse.json({ error: "This recipient is on the workspace suppression list and cannot be emailed." }, { status: 409 });
     }
     claimed = true;
@@ -122,6 +124,7 @@ export async function POST(request: Request) {
     await sql`update workspace_gmail_connections set encrypted_tokens = ${encryptTokens(activeTokens, key)}, updated_at = now() where workspace_id = ${auth.workspaceId}`;
 
     const bodyText = draft.body.trim() + "\n\nIf you do not want further business emails from us, reply with \"unsubscribe\" and we will stop contacting you.";
+    deliveryAttempted = true;
     const gmailResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
       method: "POST",
       headers: { Authorization: "Bearer " + activeTokens.access_token, "Content-Type": "application/json" },
@@ -129,14 +132,14 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(20000),
     });
     const gmailResult = await gmailResponse.json() as { id?: string; threadId?: string; error?: { message?: string } };
-    if (!gmailResponse.ok || !gmailResult.id) throw new Error(gmailResult.error?.message || "Gmail did not confirm message delivery.");
+    if (!gmailResponse.ok || !gmailResult.id) { deliveryAttempted = false; throw new Error(gmailResult.error?.message || "Gmail did not confirm message delivery."); }
     gmailAccepted = true;
 
     await sql`update outreach_drafts set status = 'sent', sent_at = now(), updated_at = now() where id = ${draft.id}::uuid and workspace_id = ${auth.workspaceId} and status = 'sending'`;
     await sql`insert into agent_events (workspace_id, agent_key, event_type, message, details) values (${auth.workspaceId}, 'outbound_delivery', 'email_sent', ${"Approved email sent to " + draft.recipient}, ${JSON.stringify({ draftId: draft.id, company: draft.company, gmailMessageId: gmailResult.id, threadId: gmailResult.threadId || null })}::jsonb)`;
     return NextResponse.json({ ok: true, status: "sent", message: "Email sent successfully through the connected Gmail account." });
   } catch (error) {
-    if (claimed && draftId && !gmailAccepted) {
+    if (claimed && draftId && !gmailAccepted && !deliveryAttempted) {
       try {
         await sql`update outreach_drafts set status = 'approved', updated_at = now() where id = ${draftId}::uuid and workspace_id = ${auth.workspaceId} and status = 'sending'`;
         await sql`insert into agent_events (workspace_id, agent_key, event_type, message, details) values (${auth.workspaceId}, 'outbound_delivery', 'email_send_failed', 'Approved email was not confirmed as sent.', ${JSON.stringify({ draftId, error: error instanceof Error ? error.message : "Unknown send error" })}::jsonb)`;
