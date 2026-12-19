@@ -1,0 +1,91 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Agent = { key: string; name: string };
+type Task = { id: string; workflow_id: string; agent_key: string; status: string; input: Record<string, unknown>; output: Record<string, unknown>; error_message: string; attempt_count: number; created_at: string; finished_at: string | null };
+type Activity = { id: number; agent_key: string; event_type: string; message: string; details: Record<string, unknown>; created_at: string };
+type Snapshot = { agents: Agent[]; tasks: Task[]; events: Activity[]; prospects: { total: number; verified: number } };
+
+export default function AgentCommandCenter({ cloudToken, website }: { cloudToken: string; website: string }) {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [market, setMarket] = useState("Global");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const refresh = useCallback(async () => {
+    if (!cloudToken) return;
+    try {
+      const response = await fetch("/api/agents", { headers: { Authorization: "Bearer " + cloudToken }, cache: "no-store" });
+      const data = await response.json();
+      if (response.ok && data.ok) setSnapshot(data as Snapshot);
+      else setError(data.error || "Could not load live agent activity.");
+    } catch { setError("Live agent activity is temporarily unavailable."); }
+  }, [cloudToken]);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 8000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  async function runResearch() {
+    if (!cloudToken || !website || busy) return;
+    setBusy(true); setError(""); setMessage("Starting live public-web research...");
+    try {
+      const response = await fetch("/api/agents", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ website, market })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The agent workflow failed.");
+      setMessage(data.message + " Added " + data.savedProspects + " prospects and " + data.draftsCreated + " drafts.");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The agent workflow failed.");
+      await refresh();
+    } finally { setBusy(false); }
+  }
+
+  const latestByAgent = (key: string) => snapshot?.tasks.find(task => task.agent_key === key);
+  const statusLabel = (key: string) => latestByAgent(key)?.status || "not run";
+  const formatTime = (value: string) => new Date(value).toLocaleString();
+
+  return (
+    <section className="panel" id="agent-command-center">
+      <div className="panel-title"><div><span className="panel-icon purple">✦</span><div><h2>AI Agent Command Center</h2><p>Live task and event records from your Neon workspace. Refreshes every 8 seconds.</p></div></div><span className="step-pill">{snapshot ? "LIVE DATABASE" : "CONNECTING"}</span></div>
+      <div className="buyer-plan-intro">
+        <div><span className="analysis-kicker">RESEARCH WORKFLOW</span><b>{website || "Add your business website above first"}</b><small>Four operational stages: find, enrich, score and prepare outreach drafts.</small></div>
+        <label htmlFor="agent-market">Target market<input id="agent-market" value={market} onChange={event => setMarket(event.target.value)} maxLength={80} placeholder="Global, USA, UK..." /></label>
+      </div>
+      <div className="buyer-search-controls">
+        <button type="button" className="btn btn-primary" onClick={runResearch} disabled={!cloudToken || !website || busy}>{busy ? "Agents are working..." : "Run live research workflow →"}</button>
+        <span className="stat-foot">Uses Tavily live search. New records remain unverified until checked.</span>
+      </div>
+      {message && <p className="buyer-plan-note" role="status">{message}</p>}
+      {error && <p className="buyer-search-error" role="alert">{error}</p>}
+      <div className="buyer-segment-grid">
+        {(snapshot?.agents || [
+          { key: "lead_finder", name: "Lead Finder" },
+          { key: "lead_enrichment", name: "Lead Enrichment" },
+          { key: "lead_scoring", name: "Lead Scoring" },
+          { key: "outreach", name: "Outreach Drafts" }
+        ]).map(agent => {
+          const task = latestByAgent(agent.key);
+          return <article className="buyer-segment" key={agent.key}>
+            <span className="buyer-segment-number">{agent.key.replaceAll("_", " ").toUpperCase()}</span>
+            <h3>{agent.name}</h3>
+            <p>{task ? task.status === "completed" ? "Latest task completed" : task.status === "failed" ? "Latest task failed" : task.status : "Waiting for a real workflow run"}</p>
+            <small>{task ? "Last run: " + formatTime(task.created_at) : "No task recorded yet"}</small>
+            {task?.error_message && <p className="buyer-search-error">{task.error_message}</p>}
+          </article>;
+        })}
+      </div>
+      <div className="pipeline"><div><span>Saved prospects</span><strong>{snapshot?.prospects.total ?? "—"}</strong></div><div><span>Verified by user</span><strong>{snapshot?.prospects.verified ?? "—"}</strong></div><div><span>Agent tasks</span><strong>{snapshot?.tasks.length ?? "—"}</strong></div><div><span>Activity events</span><strong>{snapshot?.events.length ?? "—"}</strong></div></div>
+      <div className="buyer-live-results"><b>Real activity log</b>{snapshot?.events.length ? snapshot.events.slice(0, 12).map(item => <article key={item.id}><b>{item.agent_key.replaceAll("_", " ")}</b><p>{item.message}</p><small>{item.event_type} · {formatTime(item.created_at)}</small></article>) : <p>No agent events have been recorded yet.</p>}</div>
+      <div className="buyer-plan-note">Important: this workflow does not invent contact details or mark search results verified. It creates reviewable email drafts only. Automated sending and reply handling are not enabled because an authorized outbound/inbox connection has not yet been verified.</div>
+    </section>
+  );
+}
