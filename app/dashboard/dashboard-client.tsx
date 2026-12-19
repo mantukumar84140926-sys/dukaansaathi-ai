@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import BuyerDiscovery from "./buyer-discovery";
 import OutreachDraftBuilder from "./outreach-draft-builder";
+import AgentCommandCenter from "./agent-command-center";
 
 type WebsiteAnalysis = {
   url: string; title: string; description: string; siteName: string;
@@ -349,6 +350,7 @@ export default function DashboardClient() {
         <div className="dash-content">
           <div className="welcome-row"><div><div className="eyebrow">YOUR NEXT CUSTOMER STARTS WITH RESEARCH</div><h1>Good to have you here.</h1><p>Build a focused pipeline, one thoughtful conversation at a time.</p></div><span className="welcome-mark">✳</span></div>
           <div className="notice-bar"><span>ⓘ</span>{notice}</div>
+          <AgentCommandCenter cloudToken={cloudToken} website={analysis?.url || ""} />
           <div className="stat-grid"><div className="stat-card"><span>Potential prospects</span><strong>{prospects.length} <small>/ 20</small></strong><div className="stat-foot">Manually added prospects in your workspace</div></div><div className="stat-card"><span>AI message drafts</span><strong>—</strong><div className="stat-foot">Template-based drafts are managed in the draft workspace</div></div><div className="stat-card"><span>Awaiting approval</span><strong>{drafts.length}</strong><div className="stat-foot">Sample queue items · none preloaded</div></div><div className="stat-card"><span>Messages sent</span><strong>0</strong><div className="stat-foot">Nothing sends from this demo</div></div></div>
 
           <div className="dash-grid">
