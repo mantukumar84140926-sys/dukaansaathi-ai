@@ -187,7 +187,7 @@ export default function DashboardClient() {
     const companyKey = normalizedCompany(company);
     const emailKey = email.trim().toLowerCase();
     const hostKey = websiteHost(prospectWebsite);
-    const duplicate = prospects.find((item) => item.id !== editingProspectId && (normalizedCompany(item.company) === companyKey || (emailKey && item.email.trim().toLowerCase() === emailKey) || (hostKey && websiteHost(item.website) === hostKey)));
+    const duplicate = prospects.find((item) => item.id !== editingProspectId && ((companyKey && normalizedCompany(item.company) === companyKey) || (emailKey && item.email.trim().toLowerCase() === emailKey) || (hostKey && websiteHost(item.website) === hostKey)));
     if (duplicate) { setNotice("Possible duplicate: " + duplicate.company + " is already in your pipeline. Check the existing record before adding another."); return; }
     const existing = editingProspectId ? prospects.find((item) => item.id === editingProspectId) : undefined;
     const next: Prospect = {
