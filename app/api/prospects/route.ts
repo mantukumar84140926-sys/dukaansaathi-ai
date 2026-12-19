@@ -7,6 +7,23 @@ export const dynamic = "force-dynamic";
 const statuses = ["New", "Qualified", "Contacted", "In conversation"] as const;
 type Status = typeof statuses[number];
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
+function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
+function normalizedEmail(value: string) { return value.trim().toLowerCase(); }
+function normalizedWebsite(value: string) {
+  try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\\./, "") : ""; }
+  catch { return ""; }
+}
+async function findDuplicate(sql: ReturnType<typeof getSql>, workspaceId: string, record: { id?: string; company: string; email: string; website: string }) {
+  const rows = await sql`select id, company, email, website from prospects where workspace_id = ${workspaceId}`;
+  return rows.find((row) => {
+    if (record.id && row.id === record.id) return false;
+    const companyMatch = normalizedCompany(String(row.company || "")) === normalizedCompany(record.company);
+    const emailMatch = !!record.email && normalizedEmail(String(row.email || "")) === normalizedEmail(record.email);
+    const website = normalizedWebsite(String(row.website || ""));
+    const websiteMatch = !!record.website && !!website && website === normalizedWebsite(record.website);
+    return companyMatch || emailMatch || websiteMatch;
+  });
+}
 function serialize(row: Record<string, unknown>) { return { id: row.id, company: row.company, contact: row.contact, website: row.website, email: row.email, notes: row.notes, sourceUrl: row.source_url, verification: row.verification === "verified" ? "Verified" : "Unverified", status: row.status === "qualified" ? "Qualified" : row.status === "contacted" ? "Contacted" : row.status === "in_conversation" ? "In conversation" : "New", createdAt: row.created_at }; }
 async function authorize(request: Request) {
   if (!isSameOrigin(request)) return { response: NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 }) };
@@ -29,6 +46,8 @@ export async function POST(request: Request) {
     const statusDb = status === "Qualified" ? "qualified" : status === "Contacted" ? "contacted" : status === "In conversation" ? "in_conversation" : "new";
     const verification = body.verification === "Verified" && clean(body.sourceUrl,500) ? "verified" : "unverified";
     const sql = getSql();
+    const duplicate = await findDuplicate(sql, auth.workspaceId, { company, email: clean(body.email,254), website: clean(body.website,300) });
+    if (duplicate) return NextResponse.json({ error: "Possible duplicate: " + String(duplicate.company) + " already exists in this workspace.", duplicateId: duplicate.id }, { status: 409 });
     const rows = await sql`insert into prospects (id, workspace_id, company, contact, website, email, notes, source_url, verification, status) values (coalesce(${requestedId}::uuid, gen_random_uuid()), ${auth.workspaceId}, ${company}, ${clean(body.contact,100)}, ${clean(body.website,300)}, ${clean(body.email,254)}, ${clean(body.notes,500)}, ${clean(body.sourceUrl,500)}, ${verification}, ${statusDb}) returning id, company, contact, website, email, notes, source_url, verification, status, created_at`;
     return NextResponse.json({ ok: true, prospect: serialize(rows[0] as Record<string, unknown>) }, { status: 201 });
   } catch { return NextResponse.json({ error: "Could not save prospect." }, { status: 503 }); }
@@ -42,6 +61,8 @@ export async function PATCH(request: Request) {
     const statusDb = status === "Qualified" ? "qualified" : status === "Contacted" ? "contacted" : status === "In conversation" ? "in_conversation" : "new";
     const verification = body.verification === "Verified" && clean(body.sourceUrl,500) ? "verified" : "unverified";
     const sql = getSql();
+    const duplicate = await findDuplicate(sql, auth.workspaceId, { id, company, email: clean(body.email,254), website: clean(body.website,300) });
+    if (duplicate) return NextResponse.json({ error: "Possible duplicate: " + String(duplicate.company) + " already exists in this workspace.", duplicateId: duplicate.id }, { status: 409 });
     const rows = await sql`update prospects set company=${company}, contact=${clean(body.contact,100)}, website=${clean(body.website,300)}, email=${clean(body.email,254)}, notes=${clean(body.notes,500)}, source_url=${clean(body.sourceUrl,500)}, verification=${verification}, status=${statusDb}, updated_at=now() where id=${id} and workspace_id=${auth.workspaceId} returning id, company, contact, website, email, notes, source_url, verification, status, created_at`;
     if (!rows.length) return NextResponse.json({ error: "Prospect not found." }, { status: 404 });
     return NextResponse.json({ ok: true, prospect: serialize(rows[0] as Record<string, unknown>) });
