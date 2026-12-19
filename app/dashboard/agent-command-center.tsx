@@ -10,7 +10,6 @@ type GmailStatus = { connected: boolean; email?: string | null };
 
 export default function AgentCommandCenter({ cloudToken, website, onProspectsChanged }: { cloudToken: string; website: string; onProspectsChanged?: () => Promise<void> }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [market, setMarket] = useState("Global");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -56,7 +55,7 @@ export default function AgentCommandCenter({ cloudToken, website, onProspectsCha
       const response = await fetch("/api/agents", {
         method: "POST",
         headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" },
-        body: JSON.stringify({ website, market })
+        body: JSON.stringify({ website })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The agent workflow failed.");
@@ -76,8 +75,7 @@ export default function AgentCommandCenter({ cloudToken, website, onProspectsCha
     <section className="panel" id="agent-command-center">
       <div className="panel-title"><div><span className="panel-icon purple">✦</span><div><h2>AI Agent Command Center</h2><p>Live task and event records from your Neon workspace. Refreshes every 8 seconds.</p></div></div><span className="step-pill">{snapshot ? "LIVE DATABASE" : "CONNECTING"}</span></div>
       <div className="buyer-plan-intro">
-        <div><span className="analysis-kicker">RESEARCH WORKFLOW</span><b>{website || "Add your business website above first"}</b><small>Four stages run real research and draft tasks. Delivery and reply agents remain disconnected until authorized integrations are connected.</small></div>
-        <label htmlFor="agent-market">Target market<input id="agent-market" value={market} onChange={event => setMarket(event.target.value)} maxLength={80} placeholder="Global, USA, UK..." /></label>
+        <div><span className="analysis-kicker">RESEARCH WORKFLOW</span><b>{website || "Add your business website above first"}</b><small>LeadHut uses your website to guide global prospect research. Delivery and reply agents remain disconnected until authorized integrations are connected.</small></div>
       </div>
       <div className="buyer-plan-note"><b>Gmail connection:</b> {gmailStatus?.connected ? "Connected as " + gmailStatus.email + ". Secure OAuth tokens are stored encrypted; automated sending and replies are still being built." : "Not connected. Connect an authorized Gmail account to prepare the delivery integration."} <button type="button" className="btn btn-small btn-outline" onClick={connectGmail} disabled={!cloudToken || gmailBusy || !!gmailStatus?.connected}>{gmailBusy ? "Connecting..." : gmailStatus?.connected ? "Gmail connected" : "Connect Gmail →"}</button></div>
       <div className="buyer-search-controls">
