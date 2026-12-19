@@ -12,6 +12,16 @@ type SalesProfile = {
   mode: "Approval" | "Assisted" | "Autopilot";
 };
 
+type SalesConversation = {
+  id: string;
+  channel: string;
+  customerName: string;
+  customerMessage: string;
+  replyDraft: string;
+  status: "Needs review" | "Approved" | "Sent" | "Closed";
+  createdAt: string;
+};
+
 const KEY = "leadhunt-sales-agent-profile-v1";
 const EMPTY: SalesProfile = {
   business: "",
@@ -34,6 +44,8 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
   const [replyDraft, setReplyDraft] = useState("");
   const [replyBusy, setReplyBusy] = useState(false);
   const [replyError, setReplyError] = useState("");
+  const [conversations, setConversations] = useState<SalesConversation[]>([]);
+  const [historyMessage, setHistoryMessage] = useState("Loading conversation history...");
 
   useEffect(() => {
     try {
@@ -72,6 +84,47 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
       active = false;
     };
   }, [cloudToken]);
+
+  useEffect(() => {
+    if (!cloudToken) {
+      setHistoryMessage("Connect your cloud workspace to keep conversation history.");
+      return;
+    }
+    let active = true;
+    async function loadHistory() {
+      try {
+        const response = await fetch("/api/sales-agent/conversations", {
+          headers: { Authorization: "Bearer " + cloudToken },
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "History unavailable.");
+        if (active) {
+          setConversations(Array.isArray(data.conversations) ? data.conversations as SalesConversation[] : []);
+          setHistoryMessage("Conversation history synced.");
+        }
+      } catch {
+        if (active) setHistoryMessage("Could not load saved conversation history.");
+      }
+    }
+    void loadHistory();
+    return () => { active = false; };
+  }, [cloudToken]);
+
+  async function updateConversationStatus(id: string, status: SalesConversation["status"]) {
+    try {
+      const response = await fetch("/api/sales-agent/conversations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + cloudToken },
+        body: JSON.stringify({ id, status }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update status.");
+      setConversations(current => current.map(item => item.id === id ? data.conversation as SalesConversation : item));
+      setHistoryMessage("Conversation status updated.");
+    } catch (error) {
+      setHistoryMessage(error instanceof Error ? error.message : "Could not update status.");
+    }
+  }
 
   function update(field: keyof SalesProfile, value: string) {
     setProfile((current) => ({ ...current, [field]: value }));
@@ -128,7 +181,17 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not generate a reply.");
-      setReplyDraft(typeof data.draft === "string" ? data.draft : "");
+      const generatedDraft = typeof data.draft === "string" ? data.draft : "";
+      setReplyDraft(generatedDraft);
+      const saveResponse = await fetch("/api/sales-agent/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + cloudToken },
+        body: JSON.stringify({ customerName, customerMessage, channel, replyDraft: generatedDraft }),
+      });
+      const savedData = await saveResponse.json();
+      if (!saveResponse.ok) throw new Error(savedData.error || "Reply generated, but conversation history could not be saved.");
+      setConversations(current => [savedData.conversation as SalesConversation, ...current].slice(0, 25));
+      setHistoryMessage("Reply draft saved to conversation history.");
     } catch (error) {
       setReplyError(error instanceof Error ? error.message : "Reply generation failed.");
     } finally {
