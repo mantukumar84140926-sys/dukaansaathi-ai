@@ -117,7 +117,7 @@ export async function POST(request: Request) {
     const activeTokens: GoogleTokens = { ...tokens, access_token: refreshedData.access_token, expires_in: refreshedData.expires_in, obtained_at: Date.now(), scope: refreshedData.scope || tokens.scope };
     await sql`update workspace_gmail_connections set encrypted_tokens = ${encryptTokens(activeTokens, key)}, updated_at = now() where workspace_id = ${auth.workspaceId}`;
 
-    const bodyText = draft.body.trim() + "\\n\\nIf you do not want further business emails from us, reply with \\"unsubscribe\\" and we will stop contacting you.";
+    const bodyText = draft.body.trim() + "\n\nIf you do not want further business emails from us, reply with \\"unsubscribe\\" and we will stop contacting you.";
     const gmailResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
       method: "POST",
       headers: { Authorization: "Bearer " + activeTokens.access_token, "Content-Type": "application/json" },
