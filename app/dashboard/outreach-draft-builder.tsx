@@ -50,7 +50,7 @@ function createMessage(prospect: Prospect, analysis: WebsiteAnalysis, channel: s
   return `${greeting}\n\nI came across ${prospect.company} while researching organisations in this space. I’m reaching out from ${business}, where we focus on ${offer}. Based on the public information available, there may be an opportunity to explore whether this is relevant to your team.${context}\n\nWould you be open to a brief conversation or should I contact someone else on your team?\n\nBest regards,\n${business}`;
 }
 
-export default function OutreachDraftBuilder({ prospects, analysis }: { prospects: Prospect[]; analysis: WebsiteAnalysis | null }) {
+export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }: { prospects: Prospect[]; analysis: WebsiteAnalysis | null; cloudToken: string }) {
   const [prospectId, setProspectId] = useState("");
   const [channel, setChannel] = useState("Email");
   const [message, setMessage] = useState("");
@@ -61,18 +61,55 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(DRAFTS_KEY);
-      if (raw) {
-        const parsed: unknown = JSON.parse(raw);
-        if (Array.isArray(parsed)) setSaved(parsed as SavedDraft[]);
+    let active = true;
+    async function loadDrafts() {
+      let localDrafts: SavedDraft[] = [];
+      try {
+        const raw = window.localStorage.getItem(DRAFTS_KEY);
+        if (raw) {
+          const parsed: unknown = JSON.parse(raw);
+          if (Array.isArray(parsed)) localDrafts = parsed as SavedDraft[];
+        }
+      } catch {
+        setNotice("Saved drafts could not be loaded from this browser.");
       }
-    } catch {
-      setNotice("Saved drafts could not be loaded from this browser.");
-    } finally {
-      setStorageReady(true);
+      if (active) {
+        setSaved(localDrafts);
+        setStorageReady(true);
+      }
+      if (!cloudToken) return;
+      try {
+        const headers = { Authorization: "Bearer " + cloudToken };
+        const response = await fetch("/api/outreach-drafts", { headers });
+        const payload = await response.json();
+        if (!response.ok || !Array.isArray(payload.drafts)) throw new Error(payload.error || "Cloud drafts could not be loaded.");
+        let remote = payload.drafts as SavedDraft[];
+        if (remote.length === 0 && localDrafts.length > 0) {
+          for (const draft of localDrafts) {
+            const migrated = await fetch("/api/outreach-drafts", {
+              method: "POST",
+              headers: { ...headers, "Content-Type": "application/json" },
+              body: JSON.stringify(draft),
+            });
+            const result = await migrated.json();
+            if (!migrated.ok) throw new Error(result.error || "A saved draft could not be migrated.");
+          }
+          const refreshed = await fetch("/api/outreach-drafts", { headers });
+          const refreshedData = await refreshed.json();
+          if (!refreshed.ok || !Array.isArray(refreshedData.drafts)) throw new Error("Could not confirm migrated drafts.");
+          remote = refreshedData.drafts as SavedDraft[];
+        }
+        if (active) {
+          setSaved(remote);
+          setNotice("Cloud drafts connected · saved drafts sync with this workspace.");
+        }
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message + " Browser copies are still available." : "Cloud draft sync is unavailable; browser copies remain available.");
+      }
     }
-  }, []);
+    void loadDrafts();
+    return () => { active = false; };
+  }, [cloudToken]);
 
   useEffect(() => {
     if (!storageReady) return;
@@ -99,7 +136,7 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
     setNotice("Draft prepared from your saved website profile and prospect notes. Review every detail before use.");
   }
 
-  function saveDraft() {
+  async function saveDraft() {
     if (!selected || !message.trim()) {
       setNotice("Generate or write a message before saving.");
       return;
@@ -109,11 +146,23 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
       return;
     }
     if (editingDraftId) {
-      setSaved((items) => items.map((item) => item.id === editingDraftId ? {
-        ...item, prospectId: selected.id, company: selected.company, channel,
+      const updated: SavedDraft = {
+        ...(saved.find((item) => item.id === editingDraftId) as SavedDraft),
+        prospectId: selected.id, company: selected.company, channel,
         subject: channel === "Email" ? subject.trim() : "", message: message.trim(),
         status: "Needs review",
-      } : item));
+      };
+      if (cloudToken) {
+        try {
+          const response = await fetch("/api/outreach-drafts", { method: "PATCH", headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" }, body: JSON.stringify(updated) });
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.error || "Cloud draft update failed.");
+        } catch (error) {
+          setNotice(error instanceof Error ? error.message : "Cloud draft update failed. Browser copy is retained.");
+          return;
+        }
+      }
+      setSaved((items) => items.map((item) => item.id === editingDraftId ? updated : item));
       setEditingDraftId(null);
       setNotice("Draft changes saved. Its approval status was reset to Needs review.");
       return;
@@ -128,6 +177,19 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
       status: "Needs review",
       createdAt: new Date().toISOString(),
     };
+    if (cloudToken) {
+      try {
+        const response = await fetch("/api/outreach-drafts", { method: "POST", headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" }, body: JSON.stringify(draft) });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Cloud draft save failed.");
+        setSaved((items) => [payload.draft as SavedDraft, ...items]);
+        setNotice("Draft saved to your cloud workspace. It is not sent; owner review is still required.");
+        return;
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Cloud save failed. Draft was not saved.");
+        return;
+      }
+    }
     setSaved((items) => [draft, ...items]);
     setNotice("Draft saved to this browser. It is not sent; owner review is still required.");
   }
@@ -147,10 +209,19 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
     document.getElementById("draft-builder")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function deleteDraft(id: string) {
+  async function deleteDraft(id: string) {
+    if (cloudToken) {
+      try {
+        const response = await fetch("/api/outreach-drafts", { method: "DELETE", headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+        if (!response.ok) throw new Error("Cloud draft delete failed.");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not delete the cloud draft.");
+        return;
+      }
+    }
     setSaved((items) => items.filter((item) => item.id !== id));
     if (editingDraftId === id) setEditingDraftId(null);
-    setNotice("Draft deleted from this browser.");
+    setNotice(cloudToken ? "Draft deleted from your cloud workspace." : "Draft deleted from this browser.");
   }
 
   function exportDrafts() {
@@ -177,7 +248,18 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
     setNotice("Saved draft CSV exported. Keep recipient information secure; export does not send messages.");
   }
 
-  function approve(id: string) {
+  async function approve(id: string) {
+    if (cloudToken) {
+      try {
+        const draft = saved.find((item) => item.id === id);
+        if (!draft) return;
+        const response = await fetch("/api/outreach-drafts", { method: "PATCH", headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" }, body: JSON.stringify({ ...draft, status: "Approved" }) });
+        if (!response.ok) throw new Error("Cloud approval status could not be saved.");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Cloud approval status could not be saved.");
+        return;
+      }
+    }
     setSaved((items) => items.map((item) => item.id === id ? { ...item, status: "Approved" } : item));
     setNotice("Marked approved for your records only. No channel is connected and nothing was sent.");
   }
