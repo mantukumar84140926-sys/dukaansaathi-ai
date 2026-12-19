@@ -50,14 +50,13 @@ export default function AgentCommandCenter({ cloudToken, website }: { cloudToken
   }
 
   const latestByAgent = (key: string) => snapshot?.tasks.find(task => task.agent_key === key);
-  const statusLabel = (key: string) => latestByAgent(key)?.status || "not run";
   const formatTime = (value: string) => new Date(value).toLocaleString();
 
   return (
     <section className="panel" id="agent-command-center">
       <div className="panel-title"><div><span className="panel-icon purple">✦</span><div><h2>AI Agent Command Center</h2><p>Live task and event records from your Neon workspace. Refreshes every 8 seconds.</p></div></div><span className="step-pill">{snapshot ? "LIVE DATABASE" : "CONNECTING"}</span></div>
       <div className="buyer-plan-intro">
-        <div><span className="analysis-kicker">RESEARCH WORKFLOW</span><b>{website || "Add your business website above first"}</b><small>Four operational stages: find, enrich, score and prepare outreach drafts.</small></div>
+        <div><span className="analysis-kicker">RESEARCH WORKFLOW</span><b>{website || "Add your business website above first"}</b><small>Four stages run real research and draft tasks. Delivery and reply agents remain disconnected until authorized integrations are connected.</small></div>
         <label htmlFor="agent-market">Target market<input id="agent-market" value={market} onChange={event => setMarket(event.target.value)} maxLength={80} placeholder="Global, USA, UK..." /></label>
       </div>
       <div className="buyer-search-controls">
