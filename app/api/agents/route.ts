@@ -122,8 +122,7 @@ export async function POST(request: Request) {
     taskIds.lead_scoring = scoreTask;
     const scored = candidates.map(item => {
       const score = Math.max(0, Math.min(100, Math.round(item.searchScore * 60 + (item.website ? 20 : 0) + (item.notes ? 20 : 0))));
-      const completenessFields = [item.company, item.website, item.sourceUrl, item.notes, "", ""];
-      const completeness = Math.round(completenessFields.filter(value => value.trim().length > 0).length / completenessFields.length * 100);
+      const completeness = (item.website ? 25 : 0) + (item.notes ? 30 : 0);
       const scoreBand = score >= 70 ? "hot" : score >= 40 ? "warm" : "cold";
       return { ...item, company: item.company.slice(0, 100), score, completeness, scoreBand };
     }).sort((a,b)=>b.score-a.score);
