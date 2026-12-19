@@ -12,7 +12,7 @@ function baseUrl(request: Request) {
 function oauthConfig() {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const rawKey = process.env.GMAIL_TOKEN_ENCRYPTION_KEY;
+  const rawKey = process.env.GOOGLE_TOKEN_ENCRYPTION_KEY;
   if (!clientId || !clientSecret || !rawKey) return null;
   const key = Buffer.from(rawKey, "base64");
   return key.length === 32 ? { clientId, clientSecret, key } : null;
@@ -55,7 +55,7 @@ export async function GET(request: Request) {
     const stateRows = await sql`delete from gmail_oauth_states where state_hash = ${stateHash} and expires_at > now() returning workspace_id`;
     if (!stateRows.length) return redirect("state_expired");
 
-    const redirectUri = base + "/api/gmail/callback";
+    const redirectUri = process.env.GOOGLE_REDIRECT_URI || base + "/api/gmail/callback";
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
