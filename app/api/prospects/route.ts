@@ -17,7 +17,9 @@ async function findDuplicate(sql: ReturnType<typeof getSql>, workspaceId: string
   const rows = await sql`select id, company, email, website from prospects where workspace_id = ${workspaceId}`;
   return rows.find((row) => {
     if (record.id && row.id === record.id) return false;
-    const companyMatch = normalizedCompany(String(row.company || "")) === normalizedCompany(record.company);
+    const existingCompany = normalizedCompany(String(row.company || ""));
+    const currentCompany = normalizedCompany(record.company);
+    const companyMatch = !!currentCompany && existingCompany === currentCompany;
     const emailMatch = !!record.email && normalizedEmail(String(row.email || "")) === normalizedEmail(record.email);
     const website = normalizedWebsite(String(row.website || ""));
     const websiteMatch = !!record.website && !!website && website === normalizedWebsite(record.website);
