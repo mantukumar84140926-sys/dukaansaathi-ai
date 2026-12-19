@@ -27,7 +27,8 @@ type SavedDraft = {
   channel: string;
   subject: string;
   message: string;
-  status: "Needs review" | "Approved";
+  status: "Needs review" | "Approved" | "Sent";
+  sentAt?: string | null;
   createdAt: string;
 };
 
@@ -151,6 +152,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
         prospectId: selected.id, company: selected.company, channel,
         subject: channel === "Email" ? subject.trim() : "", message: message.trim(),
         status: "Needs review",
+        sentAt: null,
       };
       if (cloudToken) {
         try {
@@ -261,7 +263,31 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       }
     }
     setSaved((items) => items.map((item) => item.id === id ? { ...item, status: "Approved" } : item));
-    setNotice("Marked approved for your records only. No channel is connected and nothing was sent.");
+    setNotice("Marked approved for your records only. Nothing has been sent yet.");
+  }
+
+  async function markSentManually(id: string) {
+    const draft = saved.find((item) => item.id === id);
+    if (!draft || draft.status !== "Approved") {
+      setNotice("Only an approved draft can be marked as manually sent.");
+      return;
+    }
+    if (cloudToken) {
+      try {
+        const response = await fetch("/api/outreach-drafts", {
+          method: "PATCH",
+          headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" },
+          body: JSON.stringify({ ...draft, status: "Sent" }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Sent status could not be saved.");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Sent status could not be saved.");
+        return;
+      }
+    }
+    setSaved((items) => items.map((item) => item.id === id ? { ...item, status: "Sent", sentAt: new Date().toISOString() } : item));
+    setNotice("Marked as manually sent. LeadHunt did not send the message; confirm it was sent in the channel first.");
   }
 
   function openGmailCompose(draft: SavedDraft) {
@@ -320,13 +346,13 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       {saved.length > 0 && <div className="saved-outreach-list">
         <div className="saved-outreach-toolbar"><h3>Saved drafts</h3><button type="button" className="btn btn-small btn-outline" onClick={exportDrafts}>Export drafts CSV</button></div>
         {saved.map((draft) => <article className="saved-outreach-item" key={draft.id}>
-          <div className="saved-outreach-head"><b>{draft.company}</b><span>{draft.channel}</span><span className={draft.status === "Approved" ? "draft-status approved" : "draft-status"}>{draft.status}</span></div>
+          <div className="saved-outreach-head"><b>{draft.company}</b><span>{draft.channel}</span><span className={draft.status === "Sent" ? "draft-status sent" : draft.status === "Approved" ? "draft-status approved" : "draft-status"}>{draft.status === "Sent" ? "Sent manually" : draft.status}</span></div>
           {draft.subject && <b className="saved-outreach-subject">{draft.subject}</b>}
           <p>{draft.message}</p>
-          <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.channel === "Email" && draft.status === "Approved" && <button type="button" className="btn btn-small btn-primary" onClick={() => openGmailCompose(draft)}>Open in Gmail</button>}{draft.status !== "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
+          <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.channel === "Email" && draft.status === "Approved" && <button type="button" className="btn btn-small btn-primary" onClick={() => openGmailCompose(draft)}>Open in Gmail</button>}{draft.status === "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => markSentManually(draft.id)}>Mark sent manually</button>}{draft.status === "Needs review" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
         </article>)}
       </div>}
-      <div className="approval-safety">Storage: drafts sync to your token-protected Neon workspace when cloud sync is connected; a browser copy is also retained. “Mark approved” is a record-keeping step, not a send action. “Open in Gmail” is available only after an Email draft is marked Approved and opens a prefilled Gmail compose window; you must review and press Send in Gmail yourself. This is a compose handoff, not a connected Gmail API or automatic sender. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
+      <div className="approval-safety">Storage: drafts sync to your token-protected Neon workspace when cloud sync is connected; a browser copy is also retained. “Mark approved” is a review record; after you actually send a message yourself, use “Mark sent manually” to update the tracker. That button does not send anything. “Open in Gmail” is available only after an Email draft is marked Approved and opens a prefilled Gmail compose window; you must review and press Send in Gmail yourself. This is a compose handoff, not a connected Gmail API or automatic sender. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
     </section>
   );
 }
