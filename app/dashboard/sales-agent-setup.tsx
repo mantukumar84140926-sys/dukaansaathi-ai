@@ -47,6 +47,8 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
   const [replyError, setReplyError] = useState("");
   const [conversations, setConversations] = useState<SalesConversation[]>([]);
   const [historyMessage, setHistoryMessage] = useState("Loading conversation history...");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationMessage, setNotificationMessage] = useState("Browser reminders are off.");
 
   useEffect(() => {
     try {
@@ -110,6 +112,61 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
     void loadHistory();
     return () => { active = false; };
   }, [cloudToken]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission === "granted") {
+      setNotificationsEnabled(true);
+      setNotificationMessage("Browser reminders are enabled while this dashboard is open.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!notificationsEnabled || typeof window === "undefined" || !("Notification" in window)) return;
+    function checkDueReminders() {
+      const now = Date.now();
+      conversations.forEach((conversation) => {
+        if (!conversation.followUpAt || conversation.status === "Closed") return;
+        const dueAt = new Date(conversation.followUpAt).getTime();
+        if (!Number.isFinite(dueAt) || dueAt > now) return;
+        const notificationKey = "leadhunt-followup-notified:" + conversation.id + ":" + conversation.followUpAt;
+        if (localStorage.getItem(notificationKey)) return;
+        try {
+          new Notification("LeadHunt AI: follow-up due", {
+            body: (conversation.customerName || "Customer") + " · " + conversation.channel + " — follow-up reminder is due.",
+            tag: notificationKey,
+          });
+          localStorage.setItem(notificationKey, "1");
+        } catch {
+          setNotificationMessage("Browser could not show a reminder notification.");
+        }
+      });
+    }
+    checkDueReminders();
+    const intervalId = window.setInterval(checkDueReminders, 60000);
+    return () => window.clearInterval(intervalId);
+  }, [conversations, notificationsEnabled]);
+
+  async function enableBrowserNotifications() {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setNotificationMessage("This browser does not support notifications.");
+      return;
+    }
+    try {
+      const permission = Notification.permission === "default"
+        ? await Notification.requestPermission()
+        : Notification.permission;
+      if (permission === "granted") {
+        setNotificationsEnabled(true);
+        setNotificationMessage("Browser reminders are enabled while this dashboard is open.");
+      } else {
+        setNotificationsEnabled(false);
+        setNotificationMessage("Notifications are blocked. Allow them in your browser site settings to enable reminders.");
+      }
+    } catch {
+      setNotificationMessage("Could not enable browser notifications in this browser.");
+    }
+  }
 
   async function updateConversation(id: string, updates: { status?: SalesConversation["status"]; followUpAt?: string | null }) {
     try {
@@ -312,6 +369,13 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
 
       <section className="sales-agent-reply">
         <h3>Recent customer conversations</h3>
+        <div className="sales-agent-actions">
+          <button className="btn" type="button" onClick={() => void enableBrowserNotifications()} disabled={notificationsEnabled}>
+            {notificationsEnabled ? "Browser notifications enabled" : "Enable browser notifications"}
+          </button>
+          <span className="sales-agent-sync" role="status">{notificationMessage}</span>
+        </div>
+        <p className="sales-agent-safety">Reminder notifications appear when this dashboard is open in a supported browser. This is not an always-on background push service.</p>
         <div className="sales-followup-summary" aria-label="Follow-up summary">
           <div><strong>{overdueFollowUps}</strong><span>Overdue</span></div>
           <div><strong>{dueTodayFollowUps}</strong><span>Due today</span></div>
