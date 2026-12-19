@@ -56,7 +56,7 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
   const [message, setMessage] = useState("");
   const [subject, setSubject] = useState("");
   const [saved, setSaved] = useState<SavedDraft[]>([]);
-  const [notice, setNotice] = useState("Choose a verified prospect to prepare a draft.");
+  const [notice, setNotice] = useState("Choose a researched prospect to prepare a draft.");
   const [storageReady, setStorageReady] = useState(false);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
 
@@ -198,7 +198,7 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
         <span className="step-pill">{saved.length} / 10 FREE</span>
       </div>
       <div className="outreach-form-grid">
-        <label>Verified prospect
+        <label>Researched prospect
           <select value={prospectId} onChange={(event) => setProspectId(event.target.value)}>
             <option value="">Select a prospect</option>
             {prospects.map((item) => <option key={item.id} value={item.id}>{item.company}</option>)}
@@ -229,7 +229,7 @@ export default function OutreachDraftBuilder({ prospects, analysis }: { prospect
           <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.status !== "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
         </article>)}
       </div>}
-      <div className="approval-safety">Safety: drafts are stored only in this browser. “Mark approved” is a record-keeping step, not a send action. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
+      <div className="approval-safety">Safety: drafts are stored only in this browser; prospect records may sync to your cloud workspace. “Mark approved” is a record-keeping step, not a send action. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
     </section>
   );
 }
