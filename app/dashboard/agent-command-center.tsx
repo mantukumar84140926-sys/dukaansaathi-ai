@@ -8,7 +8,7 @@ type Activity = { id: number; agent_key: string; event_type: string; message: st
 type Snapshot = { agents: Agent[]; tasks: Task[]; events: Activity[]; prospects: { total: number; verified: number; average_lead_score: number; average_completeness: number } };
 type GmailStatus = { connected: boolean; email?: string | null };
 
-export default function AgentCommandCenter({ cloudToken, website, onProspectsChanged }: { cloudToken: string; website: string; onProspectsChanged?: () => Promise<void> }) {
+export default function AgentCommandCenter({ cloudToken, website, profile, onProspectsChanged }: { cloudToken: string; website: string; profile?: { businessName?: string; industry?: string; description?: string }; onProspectsChanged?: () => Promise<void> }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -55,7 +55,7 @@ export default function AgentCommandCenter({ cloudToken, website, onProspectsCha
       const response = await fetch("/api/agents", {
         method: "POST",
         headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" },
-        body: JSON.stringify({ website })
+        body: JSON.stringify({ website, profile })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The agent workflow failed.");
