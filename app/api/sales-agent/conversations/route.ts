@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   if ("response" in auth) return auth.response;
   try {
     const sql = getSql();
-    const rows = await sql`select id, channel, customer_name, customer_message, reply_draft, status, created_at, updated_at
+    const rows = await sql`select id, channel, customer_name, customer_message, reply_draft, status, created_at, updated_at, follow_up_at
       from workspace_sales_conversations where workspace_id = ${auth.workspaceId}
       order by created_at desc limit 25`;
     return NextResponse.json({ ok: true, conversations: rows.map(row => serialize(row as Record<string, unknown>)) });
