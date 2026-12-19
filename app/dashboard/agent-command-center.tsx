@@ -96,7 +96,7 @@ export default function AgentCommandCenter({ cloudToken, website, profile, onPro
       <div className="buyer-plan-note"><b>Gmail connection:</b> {gmailStatus?.connected ? "Connected as " + gmailStatus.email + ". Secure OAuth tokens are stored encrypted; automated sending and replies are still being built." : "Not connected. Connect an authorized Gmail account to prepare the delivery integration."} <button type="button" className="btn btn-small btn-outline" onClick={connectGmail} disabled={!cloudToken || gmailBusy || !!gmailStatus?.connected}>{gmailBusy ? "Connecting..." : gmailStatus?.connected ? "Gmail connected" : "Connect Gmail →"}</button></div>
       <div className="buyer-search-controls">
         <button type="button" className="btn btn-primary" onClick={runResearch} disabled={!cloudToken || !website || busy}>{busy ? "Agents are working..." : "Run live research workflow →"}</button>
-        <span className="stat-foot">Automatically starts once for a newly submitted website. New records remain unverified until checked.</span>
+        <span className="stat-foot">Automatically checks official public contact pages. Records without source evidence remain unverified.</span>
       </div>
       {message && <p className="buyer-plan-note" role="status">{message}</p>}
       {error && <p className="buyer-search-error" role="alert">{error}</p>}
@@ -119,7 +119,7 @@ export default function AgentCommandCenter({ cloudToken, website, profile, onPro
           </article>;
         })}
       </div>
-      <div className="pipeline"><div><span>Saved prospects</span><strong>{snapshot?.prospects.total ?? "—"}</strong></div><div><span>Verified by user</span><strong>{snapshot?.prospects.verified ?? "—"}</strong></div><div><span>Agent tasks</span><strong>{snapshot?.tasks.length ?? "—"}</strong></div><div><span>Activity events</span><strong>{snapshot?.events.length ?? "—"}</strong></div><div><span>Avg. lead score</span><strong>{snapshot?.prospects.average_lead_score ?? "—"}/100</strong></div><div><span>Avg. record completeness</span><strong>{snapshot?.prospects.average_completeness ?? "—"}%</strong></div></div>
+      <div className="pipeline"><div><span>Saved prospects</span><strong>{snapshot?.prospects.total ?? "—"}</strong></div><div><span>Public contact evidence</span><strong>{snapshot?.prospects.verified ?? "—"}</strong></div><div><span>Agent tasks</span><strong>{snapshot?.tasks.length ?? "—"}</strong></div><div><span>Activity events</span><strong>{snapshot?.events.length ?? "—"}</strong></div><div><span>Avg. lead score</span><strong>{snapshot?.prospects.average_lead_score ?? "—"}/100</strong></div><div><span>Avg. record completeness</span><strong>{snapshot?.prospects.average_completeness ?? "—"}%</strong></div></div>
       <div className="buyer-live-results"><b>Real activity log</b>{snapshot?.events.length ? snapshot.events.slice(0, 12).map(item => <article key={item.id}><b>{item.agent_key.replaceAll("_", " ")}</b><p>{item.message}</p><small>{item.event_type} · {formatTime(item.created_at)}</small></article>) : <p>No agent events have been recorded yet.</p>}</div>
       <div className="buyer-plan-note">Important: this workflow does not invent contact details or mark search results verified. It creates reviewable email drafts only. Automated sending and reply handling are not enabled because an authorized outbound/inbox connection has not yet been verified.</div>
     </section>
