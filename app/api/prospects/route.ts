@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const statusDb = status === "Qualified" ? "qualified" : status === "Contacted" ? "contacted" : status === "In conversation" ? "in_conversation" : "new";
     const verification = body.verification === "Verified" && clean(body.sourceUrl,500) ? "verified" : "unverified";
     const sql = getSql();
-    const rows = await sql`insert into prospects (workspace_id, company, contact, website, email, notes, source_url, verification, status) values (${auth.workspaceId}, ${company}, ${clean(body.contact,100)}, ${clean(body.website,300)}, ${clean(body.email,254)}, ${clean(body.notes,500)}, ${clean(body.sourceUrl,500)}, ${verification}, ${statusDb}) returning id, company, contact, website, email, notes, source_url, verification, status, created_at`;
+    const rows = await sql`insert into prospects (id, workspace_id, company, contact, website, email, notes, source_url, verification, status) values (coalesce(${requestedId}::uuid, gen_random_uuid()), ${auth.workspaceId}, ${company}, ${clean(body.contact,100)}, ${clean(body.website,300)}, ${clean(body.email,254)}, ${clean(body.notes,500)}, ${clean(body.sourceUrl,500)}, ${verification}, ${statusDb}) returning id, company, contact, website, email, notes, source_url, verification, status, created_at`;
     return NextResponse.json({ ok: true, prospect: serialize(rows[0] as Record<string, unknown>) }, { status: 201 });
   } catch { return NextResponse.json({ error: "Could not save prospect." }, { status: 503 }); }
 }
