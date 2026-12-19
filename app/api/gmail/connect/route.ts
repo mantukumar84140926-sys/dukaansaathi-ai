@@ -11,7 +11,7 @@ const scopes = ["openid", "email", "https://www.googleapis.com/auth/gmail.send",
 function config() {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const encryptionKey = process.env.GMAIL_TOKEN_ENCRYPTION_KEY;
+  const encryptionKey = process.env.GOOGLE_TOKEN_ENCRYPTION_KEY;
   if (!clientId || !clientSecret || !encryptionKey) return null;
   let key: Buffer;
   try { key = Buffer.from(encryptionKey, "base64"); } catch { return null; }
@@ -52,14 +52,14 @@ export async function POST(request: Request) {
   const auth = await authorize(request);
   if ("response" in auth) return auth.response;
   const settings = config();
-  if (!settings) return NextResponse.json({ error: "Gmail connection needs GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and a base64 32-byte GMAIL_TOKEN_ENCRYPTION_KEY in the LeadHut AI hosting environment." }, { status: 503 });
+  if (!settings) return NextResponse.json({ error: "Gmail connection needs GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and a base64 32-byte GOOGLE_TOKEN_ENCRYPTION_KEY in the LeadHut AI hosting environment." }, { status: 503 });
   try {
     const state = randomBytes(32).toString("base64url");
     const stateHash = createHash("sha256").update(state).digest("hex");
     const sql = getSql();
     await sql`delete from gmail_oauth_states where expires_at < now()`;
     await sql`insert into gmail_oauth_states (state_hash, workspace_id, expires_at) values (${stateHash}, ${auth.workspaceId}, now() + interval '10 minutes')`;
-    const redirectUri = baseUrl(request) + "/api/gmail/callback";
+    const redirectUri = process.env.GOOGLE_REDIRECT_URI || baseUrl(request) + "/api/gmail/callback";
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     url.searchParams.set("client_id", settings.clientId);
     url.searchParams.set("redirect_uri", redirectUri);
