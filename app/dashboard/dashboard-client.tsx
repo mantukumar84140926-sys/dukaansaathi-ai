@@ -124,7 +124,7 @@ export default function DashboardClient() {
         setCloudToken(token);
         setProspects(remote);
         setCloudStatus("Cloud workspace connected · prospects sync across sessions");
-        setNotice("Your secure LeadHunt cloud workspace is ready.");
+        setNotice("Your LeadHunt cloud workspace is connected.");
       } catch (error) {
         if (!active) return;
         setCloudStatus("Local browser mode · cloud connection needs deployment");
@@ -396,7 +396,7 @@ export default function DashboardClient() {
             <div className="prospect-export-row"><span>Export your locally saved prospect list for your own records.</span><button type="button" className="btn btn-small btn-outline" onClick={exportProspects} disabled={prospects.length === 0}>Export CSV ↓</button></div>\n            <div className="prospect-records">
               {prospects.length === 0 ? <div className="empty-queue"><b>No prospects added yet.</b><p>Add a researched business above. These are your records, not automatically discovered buyers.</p></div> : visibleProspects.length === 0 ? <div className="empty-queue"><b>No matching prospects.</b><p>Try a different search or filter.</p></div> : visibleProspects.map((item) => <article className="prospect-record" key={item.id}><div className="prospect-record-main"><b>{item.company}</b><small>{item.contact || "No contact name"}{item.email ? " · " + item.email : ""}</small>{item.website && <a href={item.website} target="_blank" rel="noreferrer">{item.website}</a>}{item.notes && <p>{item.notes}</p>}{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">Research source ↗</a>}{(() => { const priority = qualificationPriority(item); return <span className={"lead-priority priority-" + priority.toLowerCase()}>{priority} priority</span>; })()}<div className="lead-qualification"><span>Qualification score</span><b>{qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" })}/100 · {item.verification || "Unverified"}</b><i><span style={{ width: qualificationScore({ ...item, sourceUrl: item.sourceUrl || "", verification: item.verification || "Unverified" }) + "%" }} /></i></div><div className="lead-completeness"><span>Record completeness</span><b>{recordCompleteness(item)}%</b><i><span style={{ width: recordCompleteness(item) + "%" }} /></i></div></div><div className="prospect-record-actions"><select aria-label={"Status for " + item.company} value={item.status} onChange={(e) => updateStatus(item.id, e.target.value as Prospect["status"])}><option>New</option><option>Qualified</option><option>Contacted</option><option>In conversation</option></select><button type="button" className="btn btn-small btn-outline" onClick={() => editProspect(item)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => deleteProspect(item.id)}>Remove</button></div></article>)}
             </div>
-            <div className="approval-safety">Privacy note: add only business contact details you are allowed to use. This local demo does not send messages or sync data to a server.</div>
+            <div className="approval-safety">Privacy note: prospect records sync to your token-protected cloud workspace when connected. Outreach drafts remain in this browser. Add only business contact details you are allowed to use.</div>
           </section>
 
           <OutreachDraftBuilder prospects={prospects} analysis={analysis} />
@@ -404,7 +404,7 @@ export default function DashboardClient() {
           <section className="panel approvals-panel" id="approvals"><div className="panel-title approval-title"><div><span className="panel-icon amber">✉</span><div><h2>Message approval queue</h2><p>Saved outreach drafts are managed in the workspace above.</p></div></div><span className="count-pill">No connected send queue</span></div><div className="empty-queue"><b>No connected message queue.</b><p>Drafts are saved locally in the outreach workspace. Nothing is sent automatically.</p></div><div className="approval-safety">Approval-first safeguard: outbound email and messaging integrations are not connected.</div></section>
 
           <section className="panel pipeline-panel"><div className="panel-title"><div><span className="panel-icon green">▤</span><div><h2>Pipeline overview</h2><p>Move prospects forward as you verify and contact them.</p></div></div></div><div className="pipeline"><div><span>New</span><strong>{counts.New}</strong></div><div><span>Qualified</span><strong>{counts.Qualified}</strong></div><div><span>Contacted</span><strong>{counts.Contacted}</strong></div><div><span>In conversation</span><strong>{counts["In conversation"]}</strong></div></div></section>
-          <footer className="dash-footer">LeadHunt AI · Local demo workspace. <Link href="/">Back to website ↗</Link></footer>
+          <footer className="dash-footer">LeadHunt AI · Workspace demo. <Link href="/">Back to website ↗</Link></footer>
         </div>
       </section>
     </main>
