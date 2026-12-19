@@ -327,7 +327,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       const response = await fetch("/api/gmail/drafts", {
         method: "POST",
         headers: { Authorization: "Bearer " + cloudToken, "Content-Type": "application/json" },
-        body: JSON.stringify({ approved: true, to: recipient, subject: draft.subject, message: draft.message }),
+        body: JSON.stringify({ draftId: draft.id }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Gmail draft could not be saved.");
