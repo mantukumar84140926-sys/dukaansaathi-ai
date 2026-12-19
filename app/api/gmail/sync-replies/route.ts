@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Tokens = { access_token: string; refresh_token: string; expires_in?: number; obtained_at?: number; scope?: string; token_type?: string };
+type GmailPayloadPart = { mimeType?: string; body?: { data?: string }; parts?: GmailPayloadPart[]; headers?: Array<{ name?: string; value?: string }> };
 function keyFromEnv() {
   const raw = process.env.GOOGLE_TOKEN_ENCRYPTION_KEY;
   if (!raw) throw new Error("Gmail token encryption is not configured.");
@@ -44,7 +45,7 @@ function header(headers: Array<{ name?: string; value?: string }>, name: string)
 function decodeBody(data: string) {
   try { return Buffer.from(data.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"); } catch { return ""; }
 }
-function extractText(part: any): string {
+function extractText(part: GmailPayloadPart): string {
   let result = "";
   if (part?.mimeType === "text/plain" && part?.body?.data) result += decodeBody(String(part.body.data));
   if (Array.isArray(part?.parts)) result += part.parts.map(extractText).join("\n");
@@ -108,10 +109,10 @@ export async function POST(request: Request) {
         headers: { Authorization: "Bearer " + active.access_token }, signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) continue;
-      const thread = await response.json() as { messages?: Array<{ id?: string; internalDate?: string; snippet?: string; payload?: any }> };
+      const thread = await response.json() as { messages?: Array<{ id?: string; internalDate?: string; snippet?: string; payload?: GmailPayloadPart }> };
       for (const message of thread.messages || []) {
         const payload = message.payload || {};
-        const headers = Array.isArray(payload.headers) ? payload.headers as Array<{ name?: string; value?: string }> : [];
+        const headers = Array.isArray(payload.headers) ? payload.headers : [];
         const from = header(headers, "From");
         const senderMatch = from.match(/<([^>]+)>/) || from.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
         const senderEmail = (senderMatch?.[1] || senderMatch?.[0] || "").trim().toLowerCase();
