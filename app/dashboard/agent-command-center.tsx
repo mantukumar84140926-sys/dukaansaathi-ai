@@ -7,7 +7,7 @@ type Task = { id: string; workflow_id: string; agent_key: string; status: string
 type Activity = { id: number; agent_key: string; event_type: string; message: string; details: Record<string, unknown>; created_at: string };
 type Snapshot = { agents: Agent[]; tasks: Task[]; events: Activity[]; prospects: { total: number; verified: number; average_lead_score: number; average_completeness: number } };
 
-export default function AgentCommandCenter({ cloudToken, website }: { cloudToken: string; website: string }) {
+export default function AgentCommandCenter({ cloudToken, website, onProspectsChanged }: { cloudToken: string; website: string; onProspectsChanged?: () => Promise<void> }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [market, setMarket] = useState("Global");
   const [busy, setBusy] = useState(false);
@@ -42,6 +42,7 @@ export default function AgentCommandCenter({ cloudToken, website }: { cloudToken
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The agent workflow failed.");
       setMessage(data.message + " Added " + data.savedProspects + " prospects and " + data.draftsCreated + " drafts.");
+      await onProspectsChanged?.();
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "The agent workflow failed.");
