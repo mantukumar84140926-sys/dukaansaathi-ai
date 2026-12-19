@@ -50,8 +50,8 @@ function normalizeProspect(value: unknown): Prospect | null {
     verification: item.verification === "Verified" ? "Verified" : "Unverified",
     status: allowedStatuses.includes(item.status as Prospect["status"]) ? item.status as Prospect["status"] : "New",
     createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
-    leadScore: typeof item.leadScore === "number" ? item.leadScore : 0,
-    completenessScore: typeof item.completenessScore === "number" ? item.completenessScore : 0,
+    leadScore: typeof item.leadScore === "number" ? item.leadScore : (typeof item.website === "string" && item.website ? 20 : 0) + (typeof item.email === "string" && item.email ? 15 : 0) + (typeof item.contact === "string" && item.contact ? 10 : 0) + (typeof item.notes === "string" && item.notes ? 10 : 0) + (typeof item.sourceUrl === "string" && item.sourceUrl ? 25 : 0) + (item.verification === "Verified" ? 20 : 0),
+    completenessScore: typeof item.completenessScore === "number" ? item.completenessScore : (typeof item.website === "string" && item.website ? 25 : 0) + (typeof item.email === "string" && item.email ? 25 : 0) + (typeof item.contact === "string" && item.contact ? 20 : 0) + (typeof item.notes === "string" && item.notes ? 30 : 0),
     scoreBand: typeof item.scoreBand === "string" ? item.scoreBand : "cold",
   };
 }
