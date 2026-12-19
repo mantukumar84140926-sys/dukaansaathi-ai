@@ -27,7 +27,7 @@ function findPublicPhone(content: string) {
     const digits = match.replace(/\D/g, "");
     const position = content.indexOf(match);
     const context = content.slice(Math.max(0, position - 140), Math.min(content.length, position + match.length + 140));
-    if (digits.length >= 8 && digits.length <= 15 && !/^0{8,}$/.test(digits) && /(phone|telephone|tel\\.?|call|contact|mobile|whatsapp)/i.test(context)) {
+    if (digits.length >= 8 && digits.length <= 15 && !/^0{8,}$/.test(digits) && /(phone|telephone|tel\.?|call|contact|mobile|whatsapp)/i.test(context)) {
       return match.trim().replace(/\s+/g, " ").slice(0, 40);
     }
   }
