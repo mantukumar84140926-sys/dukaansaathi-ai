@@ -1,4 +1,5 @@
 name: LeadHunt AI CI
+# Validate feature branches before they are merged.
 
 on:
   push:
