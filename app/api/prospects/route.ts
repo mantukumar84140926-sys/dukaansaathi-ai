@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { getSql } from "@/lib/db";
+import { getWorkspaceId, isSameOrigin } from "@/lib/workspace-auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const statuses = ["New", "Qualified", "Contacted", "In conversation"] as const;
+type Status = typeof statuses[number];
+function clean(value: unknown, max: number) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
+function serialize(row: Record<string, unknown>) { return { id: row.id, company: row.company, contact: row.contact, website: row.website, email: row.email, notes: row.notes, sourceUrl: row.source_url, verification: row.verification === "verified" ? "Verified" : "Unverified", status: row.status === "qualified" ? "Qualified" : row.status === "contacted" ? "Contacted" : row.status === "in_conversation" ? "In conversation" : "New", createdAt: row.created_at }; }
+async function authorize(request: Request) {
+  if (!isSameOrigin(request)) return { response: NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 }) };
+  if (!process.env.DATABASE_URL) return { response: NextResponse.json({ error: "Cloud storage is not configured." }, { status: 503 }) };
+  try { const workspaceId = await getWorkspaceId(request); if (!workspaceId) return { response: NextResponse.json({ error: "Workspace session is invalid or expired." }, { status: 401 }) }; return { workspaceId }; }
+  catch { return { response: NextResponse.json({ error: "Workspace authorization failed." }, { status: 503 }) }; }
+}
+export async function GET(request: Request) {
+  const auth = await authorize(request); if ("response" in auth) return auth.response;
+  try { const sql = getSql(); const rows = await sql`select id, company, contact, website, email, notes, source_url, verification, status, created_at from prospects where workspace_id = ${auth.workspaceId} order by created_at desc limit 500`; return NextResponse.json({ ok: true, prospects: rows.map(row => serialize(row as Record<string, unknown>)) }); }
+  catch { return NextResponse.json({ error: "Could not load prospects." }, { status: 503 }); }
+}
+export async function POST(request: Request) {
+  const auth = await authorize(request); if ("response" in auth) return auth.response;
+  try {
+    const body = await request.json() as Record<string, unknown>; const company = clean(body.company,100);
+    if (!company) return NextResponse.json({ error: "Company name is required." }, { status: 400 });
+    const status = statuses.includes(body.status as Status) ? body.status as Status : "New";
+    const statusDb = status === "Qualified" ? "qualified" : status === "Contacted" ? "contacted" : status === "In conversation" ? "in_conversation" : "new";
+    const verification = body.verification === "Verified" && clean(body.sourceUrl,500) ? "verified" : "unverified";
+    const sql = getSql();
+    const rows = await sql`insert into prospects (workspace_id, company, contact, website, email, notes, source_url, verification, status) values (${auth.workspaceId}, ${company}, ${clean(body.contact,100)}, ${clean(body.website,300)}, ${clean(body.email,254)}, ${clean(body.notes,500)}, ${clean(body.sourceUrl,500)}, ${verification}, ${statusDb}) returning id, company, contact, website, email, notes, source_url, verification, status, created_at`;
+    return NextResponse.json({ ok: true, prospect: serialize(rows[0] as Record<string, unknown>) }, { status: 201 });
+  } catch { return NextResponse.json({ error: "Could not save prospect." }, { status: 503 }); }
+}
+export async function PATCH(request: Request) {
+  const auth = await authorize(request); if ("response" in auth) return auth.response;
+  try {
+    const body = await request.json() as Record<string, unknown>; const id = clean(body.id,80); const company = clean(body.company,100);
+    if (!id || !company) return NextResponse.json({ error: "Prospect ID and company are required." }, { status: 400 });
+    const status = statuses.includes(body.status as Status) ? body.status as Status : "New";
+    const statusDb = status === "Qualified" ? "qualified" : status === "Contacted" ? "contacted" : status === "In conversation" ? "in_conversation" : "new";
+    const verification = body.verification === "Verified" && clean(body.sourceUrl,500) ? "verified" : "unverified";
+    const sql = getSql();
+    const rows = await sql`update prospects set company=${company}, contact=${clean(body.contact,100)}, website=${clean(body.website,300)}, email=${clean(body.email,254)}, notes=${clean(body.notes,500)}, source_url=${clean(body.sourceUrl,500)}, verification=${verification}, status=${statusDb}, updated_at=now() where id=${id} and workspace_id=${auth.workspaceId} returning id, company, contact, website, email, notes, source_url, verification, status, created_at`;
+    if (!rows.length) return NextResponse.json({ error: "Prospect not found." }, { status: 404 });
+    return NextResponse.json({ ok: true, prospect: serialize(rows[0] as Record<string, unknown>) });
+  } catch { return NextResponse.json({ error: "Could not update prospect." }, { status: 503 }); }
+}
+export async function DELETE(request: Request) {
+  const auth = await authorize(request); if ("response" in auth) return auth.response;
+  try { const body = await request.json() as { id?: unknown }; const id = clean(body.id,80); if (!id) return NextResponse.json({ error: "Prospect ID is required." }, { status: 400 }); const sql = getSql(); const rows = await sql`delete from prospects where id=${id} and workspace_id=${auth.workspaceId} returning id`; if (!rows.length) return NextResponse.json({ error: "Prospect not found." }, { status: 404 }); return NextResponse.json({ ok: true }); }
+  catch { return NextResponse.json({ error: "Could not delete prospect." }, { status: 503 }); }
+}
