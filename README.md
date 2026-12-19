@@ -15,7 +15,7 @@ LeadHunt AI is an early-stage, approval-first prospect research workspace built 
 
 ## Important limitations
 
-- Prospects, website analysis and outreach drafts are currently stored in browser local storage. Account login, cloud persistence and cross-device sync are not connected yet. A Neon PostgreSQL connection helper and `/api/database-health` connectivity check are prepared. The initial SQL schema at `neon/migrations/001_initial.sql` has been applied successfully to the dedicated Neon project. It creates `workspaces`, `prospects`, and `outreach_drafts`. The app does not yet write prospect or draft records to these tables; authentication and tenant-scoped API integration are still required. The existing Supabase draft at `supabase/schema-draft.sql` is separate and is not used by Neon.
+- Prospects, website analysis and outreach drafts are currently stored in browser local storage. Account login, cloud persistence and cross-device sync are not connected yet. A Neon PostgreSQL connection helper and `/api/database-health` connectivity check are prepared. The initial SQL schema at `neon/migrations/001_initial.sql` has been applied successfully to the dedicated Neon project. It creates `workspaces`, `prospects`, and `outreach_drafts`. Prospect cloud APIs and passwordless browser workspace sessions are implemented. A high-entropy 180-day workspace token is stored in the browser; only its SHA-256 hash is stored in Neon. Prospect reads and writes are scoped to that workspace. The dashboard migrates existing local prospects when the new workspace is first created. This is not full email-based account authentication or account recovery. Outreach drafts and website analysis remain browser-local and are not yet synced. The existing Supabase draft at `supabase/schema-draft.sql` is separate and is not used by Neon.
 - Live web search is a research aid, not a verified buyer feed. Search snippets and relevance scores do not prove that a company is a buyer or that contact details are current.
 - Qualification is a transparent checklist score, not an AI prediction or proof of purchase intent.
 - Outreach drafts are template-based, not AI-generated. Outbound email, WhatsApp, LinkedIn and Instagram integrations are not connected. Nothing is sent automatically.
@@ -55,7 +55,7 @@ npm run build
 ## Next implementation phases
 
 1. Add abuse protection and usage controls around the public search endpoint.
-2. Verify the deployed `/api/database-health` route against the configured Neon `DATABASE_URL`, then implement authentication and tenant-scoped prospect/draft APIs before enabling cloud persistence.
+2. Verify the deployed `/api/database-health`, `/api/workspace`, and `/api/prospects` routes end to end; add rate limiting and account recovery, then migrate outreach drafts to cloud storage.
 3. Add scheduled discovery, deduplication logs and opt-in notifications.
 4. Connect approved outreach channels with rate limits, consent checks and human approval.
 5. Configure and verify production deployment, monitoring, privacy policy and terms.
