@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 type SalesProfile = { business:string; offer:string; idealCustomer:string; proof:string; priceFrom:string; discountLimit:string; mode:"Approval"|"Assisted"|"Autopilot" };
 const KEY="leadhunt-sales-agent-profile-v1";
 const EMPTY:SalesProfile={business:"",offer:"",idealCustomer:"",proof:"",priceFrom:"",discountLimit:"0",mode:"Approval"};
@@ -7,7 +7,7 @@ export default function SalesAgentSetup(){
  const [profile,setProfile]=useState<SalesProfile>(EMPTY); const [saved,setSaved]=useState(false);
  useEffect(()=>{try{const raw=localStorage.getItem(KEY);if(raw)setProfile({...EMPTY,...JSON.parse(raw) as Partial<SalesProfile>});}catch{/* Keep defaults. */}},[]);
  function update(field:keyof SalesProfile,value:string){setProfile(current=>({...current,[field]:value}));setSaved(false);}
- function save(event:React.FormEvent<HTMLFormElement>){event.preventDefault();try{localStorage.setItem(KEY,JSON.stringify(profile));setSaved(true);}catch{setSaved(false);}}
+ function save(event:FormEvent<HTMLFormElement>){event.preventDefault();try{localStorage.setItem(KEY,JSON.stringify(profile));setSaved(true);}catch{setSaved(false);}}
  return <section className="panel sales-agent-panel" id="sales-agent">
   <div className="panel-title"><div><span className="panel-icon purple">✦</span><div><h2>AI Sales Agent setup</h2><p>Teach LeadHunt what you sell, who you serve and what it may offer.</p></div></div><span className="todo-tag">FOUNDATION</span></div>
   <form className="sales-agent-form" onSubmit={save}>
