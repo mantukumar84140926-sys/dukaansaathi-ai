@@ -50,6 +50,9 @@ function extractText(part: any): string {
   if (Array.isArray(part?.parts)) result += part.parts.map(extractText).join("\n");
   return result;
 }
+function newReplyText(value: string) {
+  return value.split(/\r?\n/).filter((line) => !/^\s*>/.test(line)).join("\n").split(/\n(?:On .{3,120}wrote:|From:|Sent:|-----Original Message-----)/i)[0].trim();
+}
 function classify(message: string) {
   const text = message.toLowerCase();
   if (/\b(unsubscribe|remove me|stop emailing|stop contacting|do not contact|don't contact|opt out)\b/.test(text)) return "opt_out";
@@ -123,12 +126,12 @@ export async function POST(request: Request) {
         const inserted = await sql`insert into workspace_sales_conversations (workspace_id, channel, customer_name, customer_message, reply_draft, status, gmail_message_id, gmail_thread_id, sender_email, prospect_id)
           values (${auth.workspaceId}, 'Email', ${from.slice(0,160)}, ${customerMessage}, ${replyDraft(kind)}, ${kind === "opt_out" || kind === "negative" ? "Closed" : "Needs review"}, ${message.id}, ${threadId}, ${senderEmail}, ${prospect.id}::uuid)
           on conflict (workspace_id, gmail_message_id) where gmail_message_id is not null do nothing returning id`;
+        if (kind === "opt_out") {
+          const blocked = await sql`insert into outreach_suppressions (workspace_id, email, reason, source) values (${auth.workspaceId}, ${senderEmail}, 'user_opt_out', 'gmail_reply') on conflict (workspace_id, (lower(email))) do nothing returning id`;
+          if (blocked.length) suppressed++;
+        }
         if (inserted.length) {
           saved++;
-          if (kind === "opt_out") {
-            await sql`insert into outreach_suppressions (workspace_id, email, reason, source) values (${auth.workspaceId}, ${senderEmail}, 'user_opt_out', 'gmail_reply') on conflict (workspace_id, lower(email)) do nothing`;
-            suppressed++;
-          }
           await sql`insert into agent_events (workspace_id, workflow_id, task_id, agent_key, event_type, message, details) values (${auth.workspaceId}, ${workflowId}::uuid, ${taskId}::uuid, 'reply_followup', ${kind === "opt_out" ? "opt_out_detected" : "reply_received"}, ${kind === "opt_out" ? "Opt-out detected; future email sends are suppressed." : "New prospect reply saved for human review."}, ${JSON.stringify({ senderEmail, prospectId: prospect.id, classification: kind, gmailMessageId: message.id })}::jsonb)`;
         }
       }
