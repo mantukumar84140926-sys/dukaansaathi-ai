@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type Agent = { key: string; name: string };
+type Agent = { key: string; name: string; availability?: "connected" | "not_connected" };
 type Task = { id: string; workflow_id: string; agent_key: string; status: string; input: Record<string, unknown>; output: Record<string, unknown>; error_message: string; attempt_count: number; created_at: string; finished_at: string | null };
 type Activity = { id: number; agent_key: string; event_type: string; message: string; details: Record<string, unknown>; created_at: string };
 type Snapshot = { agents: Agent[]; tasks: Task[]; events: Activity[]; prospects: { total: number; verified: number } };
@@ -71,14 +71,16 @@ export default function AgentCommandCenter({ cloudToken, website }: { cloudToken
           { key: "lead_finder", name: "Lead Finder" },
           { key: "lead_enrichment", name: "Lead Enrichment" },
           { key: "lead_scoring", name: "Lead Scoring" },
-          { key: "outreach", name: "Outreach Drafts" }
+          { key: "outreach", name: "Outreach Drafts", availability: "connected" },
+          { key: "outbound_delivery", name: "Outbound Delivery", availability: "not_connected" },
+          { key: "reply_followup", name: "Reply & Follow-up", availability: "not_connected" }
         ]).map(agent => {
           const task = latestByAgent(agent.key);
           return <article className="buyer-segment" key={agent.key}>
             <span className="buyer-segment-number">{agent.key.replaceAll("_", " ").toUpperCase()}</span>
             <h3>{agent.name}</h3>
-            <p>{task ? task.status === "completed" ? "Latest task completed" : task.status === "failed" ? "Latest task failed" : task.status : "Waiting for a real workflow run"}</p>
-            <small>{task ? "Last run: " + formatTime(task.created_at) : "No task recorded yet"}</small>
+            <p>{task ? task.status === "completed" ? "Latest task completed" : task.status === "failed" ? "Latest task failed" : task.status : agent.availability === "not_connected" ? "Not connected — no live execution" : "Waiting for a real workflow run"}</p>
+            <small>{task ? "Last run: " + formatTime(task.created_at) : agent.availability === "not_connected" ? "Requires an authorized messaging / inbox integration" : "No task recorded yet"}</small>
             {task?.error_message && <p className="buyer-search-error">{task.error_message}</p>}
           </article>;
         })}
