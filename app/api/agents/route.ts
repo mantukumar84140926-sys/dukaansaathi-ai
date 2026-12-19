@@ -130,12 +130,15 @@ export async function GET(request: Request) {
   if ("response" in auth) return auth.response;
   try {
     const sql = getSql();
-    const [tasks, events, counts] = await Promise.all([
+    const [tasks, events, counts, gmailRows] = await Promise.all([
       sql`select id, workflow_id, agent_key, status, input, output, error_message, attempt_count, started_at, finished_at, created_at, updated_at from agent_tasks where workspace_id=${auth.workspaceId} order by created_at desc limit 40`,
       sql`select id, workflow_id, task_id, agent_key, event_type, message, details, created_at from agent_events where workspace_id=${auth.workspaceId} order by created_at desc, id desc limit 60`,
-      sql`select count(*)::int as total, count(*) filter (where verification='verified')::int as verified, coalesce(round(avg(lead_score)),0)::int as average_lead_score, coalesce(round(avg(completeness_score)),0)::int as average_completeness from prospects where workspace_id=${auth.workspaceId}`
+      sql`select count(*)::int as total, count(*) filter (where verification='verified')::int as verified, coalesce(round(avg(lead_score)),0)::int as average_lead_score, coalesce(round(avg(completeness_score)),0)::int as average_completeness from prospects where workspace_id=${auth.workspaceId}`,
+      sql`select scope from workspace_gmail_connections where workspace_id=${auth.workspaceId} limit 1`
     ]);
-    return NextResponse.json({ ok: true, tasks, events, prospects: counts[0] || { total: 0, verified: 0 }, agents });
+    const gmailCanSend = !!gmailRows[0] && String(gmailRows[0].scope || "").split(" ").includes("https://www.googleapis.com/auth/gmail.send");
+    const currentAgents = agents.map(agent => agent.key === "outbound_delivery" ? { ...agent, availability: gmailCanSend ? "connected" : "not_connected" } : agent);
+    return NextResponse.json({ ok: true, tasks, events, prospects: counts[0] || { total: 0, verified: 0 }, agents: currentAgents });
   } catch {
     return NextResponse.json({ error: "Could not load agent activity." }, { status: 503 });
   }
