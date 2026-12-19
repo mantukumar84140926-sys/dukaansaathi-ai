@@ -264,7 +264,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
     setNotice("Marked approved for your records only. No channel is connected and nothing was sent.");
   }
 
-  function openGmailCompose(draft: Pick<SavedDraft, "prospectId" | "subject" | "message" | "channel">) {
+  function openGmailCompose(draft: SavedDraft) {
     if (draft.channel !== "Email") {
       setNotice("Gmail compose is available for Email drafts only.");
       return;
@@ -314,7 +314,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       {message && <div className="outreach-editor">
         {channel === "Email" && <label>Subject<input value={subject} onChange={(event) => setSubject(event.target.value)} maxLength={160} /></label>}
         <label>Message<textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={8} maxLength={4000} /></label>
-        <div className="outreach-actions"><button type="button" className="btn btn-primary" onClick={saveDraft} disabled={!editingDraftId && saved.length >= 10}>{editingDraftId ? "Save changes" : "Save for review"}</button>{editingDraftId && <button type="button" className="btn btn-outline btn-small" onClick={() => { setEditingDraftId(null); setMessage(""); setSubject(""); }}>Cancel edit</button>}{channel === "Email" && <button type="button" className="btn btn-outline btn-small" onClick={() => openGmailCompose({ prospectId: selected?.id || "", channel, subject, message })}>Open in Gmail</button>}<button type="button" className="btn btn-outline btn-small" onClick={() => copyMessage(message)}>Copy message</button></div>
+        <div className="outreach-actions"><button type="button" className="btn btn-primary" onClick={saveDraft} disabled={!editingDraftId && saved.length >= 10}>{editingDraftId ? "Save changes" : "Save for review"}</button>{editingDraftId && <button type="button" className="btn btn-outline btn-small" onClick={() => { setEditingDraftId(null); setMessage(""); setSubject(""); }}>Cancel edit</button>}<button type="button" className="btn btn-outline btn-small" onClick={() => copyMessage(message)}>Copy message</button></div>
       </div>}
       <p className="outreach-notice" role="status">{notice}</p>
       {saved.length > 0 && <div className="saved-outreach-list">
@@ -323,10 +323,10 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
           <div className="saved-outreach-head"><b>{draft.company}</b><span>{draft.channel}</span><span className={draft.status === "Approved" ? "draft-status approved" : "draft-status"}>{draft.status}</span></div>
           {draft.subject && <b className="saved-outreach-subject">{draft.subject}</b>}
           <p>{draft.message}</p>
-          <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.channel === "Email" && <button type="button" className="btn btn-small btn-primary" onClick={() => openGmailCompose(draft)}>Open in Gmail</button>}{draft.status !== "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
+          <div className="outreach-actions"><button type="button" className="btn btn-small btn-outline" onClick={() => editDraft(draft)}>Edit</button><button type="button" className="btn btn-small btn-outline" onClick={() => copyMessage(draft.message)}>Copy</button>{draft.channel === "Email" && draft.status === "Approved" && <button type="button" className="btn btn-small btn-primary" onClick={() => openGmailCompose(draft)}>Open in Gmail</button>}{draft.status !== "Approved" && <button type="button" className="btn btn-small btn-approve" onClick={() => approve(draft.id)}>Mark approved</button>}<button type="button" className="btn btn-small btn-outline" onClick={() => deleteDraft(draft.id)}>Delete</button></div>
         </article>)}
       </div>}
-      <div className="approval-safety">Storage: drafts sync to your token-protected Neon workspace when cloud sync is connected; a browser copy is also retained. “Mark approved” is a record-keeping step, not a send action. “Open in Gmail” opens a prefilled Gmail compose window for Email drafts; you must review and press Send in Gmail yourself. This is a compose handoff, not a connected Gmail API or automatic sender. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
+      <div className="approval-safety">Storage: drafts sync to your token-protected Neon workspace when cloud sync is connected; a browser copy is also retained. “Mark approved” is a record-keeping step, not a send action. “Open in Gmail” is available only after an Email draft is marked Approved and opens a prefilled Gmail compose window; you must review and press Send in Gmail yourself. This is a compose handoff, not a connected Gmail API or automatic sender. WhatsApp and Instagram outreach must follow opt-in and platform rules; LinkedIn outreach must follow LinkedIn terms. Verify every claim and recipient before use.</div>
     </section>
   );
 }
