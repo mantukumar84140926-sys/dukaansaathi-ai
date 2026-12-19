@@ -82,7 +82,7 @@ export default function AgentCommandCenter({ cloudToken, website, onProspectsCha
     if (alreadyResearched) return;
     autoStartedFor.current = website;
     void runResearch();
-  }, [website, cloudToken, snapshot, busy]);
+  }, [website, cloudToken, snapshot, busy, runResearch]);
 
   const latestByAgent = (key: string) => snapshot?.tasks.find(task => task.agent_key === key);
   const formatTime = (value: string) => new Date(value).toLocaleString();
