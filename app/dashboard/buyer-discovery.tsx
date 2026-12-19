@@ -81,7 +81,7 @@ function searchUrl(engine: "Google" | "Bing" | "LinkedIn", query: string) {
   return "https://www.google.com/search?q=" + encoded;
 }
 
-export default function BuyerDiscovery({ analysis, onPrepareProspect }: { analysis: WebsiteAnalysis; onPrepareProspect: (segmentName: string, reason: string) => void }) {
+export default function BuyerDiscovery({ analysis, onPrepareProspect, cloudToken }: { analysis: WebsiteAnalysis; onPrepareProspect: (segmentName: string, reason: string) => void; cloudToken: string }) {
   const [market, setMarket] = useState("Global");
   const [intent, setIntent] = useState("supplier OR purchasing OR procurement");
   const [engine, setEngine] = useState<"Google" | "Bing" | "LinkedIn">("Google");
@@ -96,7 +96,7 @@ export default function BuyerDiscovery({ analysis, onPrepareProspect }: { analys
     try {
       const response = await fetch("/api/buyer-search", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + cloudToken },
         body: JSON.stringify({ query, maxResults: 5 }),
       });
       const payload = await response.json();
@@ -140,7 +140,7 @@ export default function BuyerDiscovery({ analysis, onPrepareProspect }: { analys
             <div className="buyer-roles"><b>Roles to research</b><div>{segment.roles.map((role) => <span key={role}>{role}</span>)}</div></div>
             <div className="buyer-search-links">
               <a href={searchUrl(engine, query)} target="_blank" rel="noreferrer">Find companies ↗</a>
-              <a href={searchUrl(engine, roleQuery)} target="_blank" rel="noreferrer">Find decision-makers ↗</a><button type="button" className="buyer-capture-button" onClick={() => findLiveBuyers(segment.name, query)} disabled={searchingSegment !== null}>{searchingSegment === segment.name ? "Searching the web..." : "Find live companies ↗"}</button><button type="button" className="buyer-capture-button" onClick={() => onPrepareProspect(segment.name, segment.reason)}>Use this segment in lead form ↓</button>
+              <a href={searchUrl(engine, roleQuery)} target="_blank" rel="noreferrer">Find decision-makers ↗</a><button type="button" className="buyer-capture-button" onClick={() => findLiveBuyers(segment.name, query)} disabled={searchingSegment !== null || !cloudToken}>{!cloudToken ? "Connect cloud workspace to search" : searchingSegment === segment.name ? "Searching the web..." : "Find live companies ↗"}</button><button type="button" className="buyer-capture-button" onClick={() => onPrepareProspect(segment.name, segment.reason)}>Use this segment in lead form ↓</button>
             </div>
           {searchError[segment.name] && <p className="buyer-search-error" role="alert">{searchError[segment.name]}</p>}
           {liveResults[segment.name] && <div className="buyer-live-results"><b>Web results · Review before saving</b>{liveResults[segment.name].length ? liveResults[segment.name].map((result) => <article key={result.url}><a href={result.url} target="_blank" rel="noreferrer">{result.title || result.url} ↗</a><p>{result.content}</p><small>Search relevance: {Math.round(result.score * 100)}%</small></article>) : <p>No results returned for this search. Try changing the market or search terms.</p>}</div>}
