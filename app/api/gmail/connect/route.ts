@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { getWorkspaceId, isSameOrigin } from "@/lib/workspace-auth";
 
@@ -16,7 +16,7 @@ function config() {
   let key: Buffer;
   try { key = Buffer.from(encryptionKey, "base64"); } catch { return null; }
   if (key.length !== 32) return null;
-  return { clientId, clientSecret, key };
+  return { clientId, clientSecret };
 }
 
 async function authorize(request: Request) {
@@ -29,13 +29,6 @@ async function authorize(request: Request) {
   } catch {
     return { response: NextResponse.json({ error: "Workspace authorization failed." }, { status: 503 }) };
   }
-}
-
-function encryptTokens(value: unknown, key: Buffer) {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const encrypted = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
-  return JSON.stringify({ version: 1, iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: encrypted.toString("base64") });
 }
 
 function baseUrl(request: Request) {
