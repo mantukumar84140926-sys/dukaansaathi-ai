@@ -200,6 +200,17 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
     }
   }
 
+  const today = new Date();
+  const todayKey = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+  const activeFollowUps = conversations.filter(item => item.followUpAt && item.status !== "Closed");
+  const overdueFollowUps = activeFollowUps.filter(item => new Date(item.followUpAt as string).getTime() < new Date(todayKey + "T00:00:00").getTime()).length;
+  const dueTodayFollowUps = activeFollowUps.filter(item => {
+    const date = new Date(item.followUpAt as string);
+    const key = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+    return key === todayKey;
+  }).length;
+  const upcomingFollowUps = activeFollowUps.filter(item => new Date(item.followUpAt as string).getTime() >= new Date(todayKey + "T00:00:00").getTime() + 86400000).length;
+
   return (
     <section className="panel sales-agent-panel" id="sales-agent">
       <div className="panel-title">
@@ -301,6 +312,11 @@ export default function SalesAgentSetup({ cloudToken }: { cloudToken: string }) 
 
       <section className="sales-agent-reply">
         <h3>Recent customer conversations</h3>
+        <div className="sales-followup-summary" aria-label="Follow-up summary">
+          <div><strong>{overdueFollowUps}</strong><span>Overdue</span></div>
+          <div><strong>{dueTodayFollowUps}</strong><span>Due today</span></div>
+          <div><strong>{upcomingFollowUps}</strong><span>Upcoming</span></div>
+        </div>
         <p className="sales-agent-sync" role="status">{historyMessage}</p>
         {conversations.length === 0 ? (
           <p>No saved conversations yet. Generated reply drafts will appear here.</p>
