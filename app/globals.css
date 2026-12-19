@@ -166,3 +166,8 @@
 .sales-followup-summary span{font-size:10px;color:var(--muted)}
 .sales-followup-summary>div:first-child strong{color:#f0a2a2}
 @media(max-width:420px){.sales-followup-summary{gap:6px}.sales-followup-summary>div{padding:9px}.sales-followup-summary strong{font-size:18px}.sales-followup-summary span{font-size:9px}}
+
+
+/* Workspace Gmail OAuth connection */
+.gmail-connection{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:14px 0;padding:13px 14px;border:1px solid var(--line);border-radius:9px;background:#0d1725}.gmail-connection>div{min-width:0;flex:1}.gmail-connection b{display:block;color:var(--text);font-size:12px}.gmail-connection p{margin:5px 0;color:var(--muted);font-size:11px;line-height:1.5}.gmail-connection small{color:var(--cyan);font-size:10px;overflow-wrap:anywhere}.gmail-connection button{flex-shrink:0}
+@media(max-width:480px){.gmail-connection{align-items:stretch}.gmail-connection button{width:100%}}
