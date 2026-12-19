@@ -399,7 +399,7 @@ export default function DashboardClient() {
             <div className="approval-safety">Privacy note: prospect records sync to your token-protected cloud workspace when connected. Outreach drafts remain in this browser. Add only business contact details you are allowed to use.</div>
           </section>
 
-          <OutreachDraftBuilder prospects={prospects} analysis={analysis} />
+          <OutreachDraftBuilder prospects={prospects} analysis={analysis} cloudToken={cloudToken} />
 
           <section className="panel approvals-panel" id="approvals"><div className="panel-title approval-title"><div><span className="panel-icon amber">✉</span><div><h2>Message approval queue</h2><p>Saved outreach drafts are managed in the workspace above.</p></div></div><span className="count-pill">No connected send queue</span></div><div className="empty-queue"><b>No connected message queue.</b><p>Drafts are saved locally in the outreach workspace. Nothing is sent automatically.</p></div><div className="approval-safety">Approval-first safeguard: outbound email and messaging integrations are not connected.</div></section>
 
