@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const to = String(drafts[0].email || "").trim();
     const subject = String(drafts[0].subject || "").trim().slice(0, 160);
     const message = String(drafts[0].body || "").trim().slice(0, 4000);
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to) || !subject || !message) return NextResponse.json({ error: "The saved draft needs a valid recipient, subject and message." }, { status: 400 });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || !subject || !message) return NextResponse.json({ error: "The saved draft needs a valid recipient, subject and message." }, { status: 400 });
     const connections = await sql`select encrypted_tokens from workspace_gmail_connections where workspace_id = ${workspaceId} limit 1`;
     if (!connections.length) return NextResponse.json({ error: "Connect Gmail before saving drafts." }, { status: 409 });
     let tokens = decryptGmailTokens(String(connections[0].encrypted_tokens));
