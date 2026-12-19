@@ -132,3 +132,12 @@
 .buyer-live-results article small,.buyer-search-error{font-size:12px;color:var(--muted,#64748b)}
 .buyer-search-error{color:#b42318}
 .buyer-search-links button:disabled{opacity:.6;cursor:wait}
+
+
+/* Premium creator signature */
+.creator-credit{display:flex;flex-direction:column;align-items:center;gap:7px;padding:34px 18px 28px;margin:24px auto 0;text-align:center;color:var(--muted,#94a3b8)}
+.creator-credit-line{width:58px;height:1px;background:linear-gradient(90deg,transparent,#7c6cff,transparent);margin-bottom:5px}
+.creator-credit p{margin:0;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#8b9bb0}
+.creator-credit strong{font-size:clamp(15px,2.5vw,19px);font-weight:800;letter-spacing:.19em;color:#e8eaf7;text-shadow:0 0 18px rgba(124,108,255,.22)}
+.creator-credit strong span{color:#9b8cff;padding:0 4px}
+.creator-credit small{font-size:8px;letter-spacing:.25em;color:#71819a}
