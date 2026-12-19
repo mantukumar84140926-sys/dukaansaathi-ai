@@ -270,7 +270,7 @@ export default function OutreachDraftBuilder({ prospects, analysis, cloudToken }
       return;
     }
     const recipient = prospects.find((item) => item.id === draft.prospectId)?.email.trim() || "";
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
       setNotice("Add a valid work email to this prospect before opening Gmail compose.");
       return;
     }
