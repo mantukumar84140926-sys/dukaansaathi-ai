@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 type Agent = { key: string; name: string; availability?: "connected" | "not_connected" };
 type Task = { id: string; workflow_id: string; agent_key: string; status: string; input: Record<string, unknown>; output: Record<string, unknown>; error_message: string; attempt_count: number; created_at: string; finished_at: string | null };
 type Activity = { id: number; agent_key: string; event_type: string; message: string; details: Record<string, unknown>; created_at: string };
-type Snapshot = { agents: Agent[]; tasks: Task[]; events: Activity[]; prospects: { total: number; verified: number } };
+type Snapshot = { agents: Agent[]; tasks: Task[]; events: Activity[]; prospects: { total: number; verified: number; average_lead_score: number; average_completeness: number } };
 
 export default function AgentCommandCenter({ cloudToken, website }: { cloudToken: string; website: string }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -84,7 +84,7 @@ export default function AgentCommandCenter({ cloudToken, website }: { cloudToken
           </article>;
         })}
       </div>
-      <div className="pipeline"><div><span>Saved prospects</span><strong>{snapshot?.prospects.total ?? "—"}</strong></div><div><span>Verified by user</span><strong>{snapshot?.prospects.verified ?? "—"}</strong></div><div><span>Agent tasks</span><strong>{snapshot?.tasks.length ?? "—"}</strong></div><div><span>Activity events</span><strong>{snapshot?.events.length ?? "—"}</strong></div></div>
+      <div className="pipeline"><div><span>Saved prospects</span><strong>{snapshot?.prospects.total ?? "—"}</strong></div><div><span>Verified by user</span><strong>{snapshot?.prospects.verified ?? "—"}</strong></div><div><span>Agent tasks</span><strong>{snapshot?.tasks.length ?? "—"}</strong></div><div><span>Activity events</span><strong>{snapshot?.events.length ?? "—"}</strong></div><div><span>Avg. lead score</span><strong>{snapshot?.prospects.average_lead_score ?? "—"}/100</strong></div><div><span>Avg. record completeness</span><strong>{snapshot?.prospects.average_completeness ?? "—"}%</strong></div></div>
       <div className="buyer-live-results"><b>Real activity log</b>{snapshot?.events.length ? snapshot.events.slice(0, 12).map(item => <article key={item.id}><b>{item.agent_key.replaceAll("_", " ")}</b><p>{item.message}</p><small>{item.event_type} · {formatTime(item.created_at)}</small></article>) : <p>No agent events have been recorded yet.</p>}</div>
       <div className="buyer-plan-note">Important: this workflow does not invent contact details or mark search results verified. It creates reviewable email drafts only. Automated sending and reply handling are not enabled because an authorized outbound/inbox connection has not yet been verified.</div>
     </section>
