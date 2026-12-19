@@ -56,7 +56,7 @@ export default function DashboardClient() {
   const [storageReady, setStorageReady] = useState(false);
   const [cloudToken, setCloudToken] = useState("");
   const [cloudStatus, setCloudStatus] = useState("Connecting secure cloud workspace...");
-  const [notice, setNotice] = useState("Demo workspace · Add prospects you have personally verified.");
+  const [notice, setNotice] = useState("Add prospects you have personally verified.");
   const [url, setUrl] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
