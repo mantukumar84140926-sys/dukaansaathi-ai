@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LeadHut AI — Find the right prospects",
-  description: "LeadHut AI is your approval-first sales workspace. Find relevant prospects, prepare personalized outreach, and stay in control.",
+  title: "LeadHut AI — From One Link to Your Next Customer",
+  description: "From One Link to Your Next Customer. LeadHut AI researches relevant business prospects, prepares personalized outreach, and keeps you in control of every send.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
