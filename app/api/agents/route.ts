@@ -6,6 +6,9 @@ import { getWorkspaceId, isSameOrigin } from "@/lib/workspace-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function normalizedCompany(value: string) { return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim(); }
+function normalizedWebsite(value: string) { try { return value.trim() ? new URL(value).hostname.toLowerCase().replace(/^www\\./, "") : ""; } catch { return ""; } }
+
 const agents = [
   { key: "lead_finder", name: "Lead Finder" },
   { key: "lead_enrichment", name: "Lead Enrichment" },
@@ -126,8 +129,12 @@ export async function POST(request: Request) {
     }).sort((a,b)=>b.score-a.score);
     const savedRows: Array<{ id: string; company: string; website: string; source_url: string; notes: string; score: number; completeness: number; scoreBand: string }> = [];
     for (const item of scored) {
-      const existing = await sql`select id from prospects where workspace_id=${auth.workspaceId} and (lower(company)=lower(${item.company}) or lower(website)=lower(${item.website})) limit 1`;
-      if (existing.length) continue;
+      const existing = await sql`select id, company, website from prospects where workspace_id=${auth.workspaceId}`;
+      const duplicate = existing.find(row => normalizedCompany(String(row.company || "")) === normalizedCompany(item.company) || (!!normalizedWebsite(item.website) && normalizedWebsite(String(row.website || "")) === normalizedWebsite(item.website)));
+      if (duplicate) {
+        await event(sql, auth.workspaceId, workflowId, scoreTask, "lead_scoring", "duplicate_skipped", `Skipped possible duplicate: ${item.company}.`, { existingProspectId: duplicate.id, company: item.company, website: item.website });
+        continue;
+      }
       const inserted = await sql`insert into prospects (workspace_id, company, website, notes, source_url, verification, status, lead_score, completeness_score, score_band) values (${auth.workspaceId}, ${item.company}, ${item.website}, ${item.notes || "Found through public web research."}, ${item.sourceUrl}, 'unverified', 'new', ${item.score}, ${item.completeness}, ${item.scoreBand}) returning id, company, website, source_url, notes`;
       savedRows.push({ ...(inserted[0] as { id: string; company: string; website: string; source_url: string; notes: string }), score: item.score, completeness: item.completeness, scoreBand: item.scoreBand });
     }
